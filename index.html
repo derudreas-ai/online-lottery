@@ -77,7 +77,7 @@
     <span class="pill info" id="syncBadge">Mode: Local</span>
     <span class="pill info" id="roleBadge">Role: Participant</span>
     <button type="button" class="ghost" id="authBtn">Admin Sign In</button>
-    <button type="button" class="ghost" id="fbConfigBtn">Firebase Config</button>
+    <button type="button" class="ghost admin-only" id="fbConfigBtn">Firebase Config</button>
     <select id="langSelect" style="width:auto;padding:7px 10px">
       <option value="am">አማርኛ (AM)</option>
       <option value="en">English (EN)</option>
@@ -103,7 +103,7 @@
       </div>
       <div class="actions no-print">
         <button type="button" class="secondary" id="exportCsvBtn">Export Winners CSV</button>
-        <button type="button" class="secondary" id="exportJsonBtn">JSON Backup</button>
+        <button type="button" class="secondary admin-only" id="exportJsonBtn">JSON Backup</button>
         <button type="button" class="gold" onclick="window.print()">Print Report</button>
       </div>
     </div>
@@ -171,7 +171,7 @@
       <div class="winner-stage">
         <div class="pill gold" id="stagePrizeBadge">PRIZE STAGE</div>
         <div class="winner-ticket" id="stageTicket">— — —</div>
-        <div class="winner-meta" id="stageWinnerName">Select a prize category and press Draw Winner(s)</div>
+        <div class="winner-meta" id="stageWinnerName">Latest live draw result appears here automatically</div>
         <div class="muted" style="color:#cbd5e1;margin-top:8px" id="stageVerifyCode">Verification Code: —</div>
       </div>
     </div>
@@ -326,14 +326,14 @@
 <div id="authModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeAuthModal()">
   <div class="modal-card">
     <h3 style="margin-top:0">Abayneh Admin Sign In</h3>
-    <p class="muted">Sign in with your Firebase Admin Email/Password (or use Local PIN fallback if Firebase is not configured).</p>
+    <p class="muted">Sign in with your Firebase Admin Email/Password.</p>
     <div style="margin-bottom:10px">
       <label>Admin Email (Firebase)</label>
       <input id="adminEmailInput" type="email" placeholder="admin@abayneh.com">
     </div>
     <div style="margin-bottom:10px">
-      <label>Password / Local PIN</label>
-      <input id="adminPassInput" type="password" placeholder="Password or PIN (local default: 1234)">
+      <label>Password</label>
+      <input id="adminPassInput" type="password" placeholder="Password">
     </div>
     <p id="authError" class="muted" style="color:var(--bad);margin:0 0 10px"></p>
     <div class="actions" style="justify-content:flex-end">
@@ -347,11 +347,11 @@
 <div id="fbModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeFbModal()">
   <div class="modal-card" style="max-width:540px">
     <h3 style="margin-top:0">Firebase Web Configuration</h3>
-    <p class="muted">Paste your Firebase Web App config object or JSON from Firebase Console &gt; Project settings &gt; Your apps. Saved locally in this browser.</p>
+    <p class="muted">Override the built-in Firebase project config in this browser if needed.</p>
     <textarea id="fbConfigTextarea" rows="8" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'></textarea>
     <p id="fbConfigMsg" class="muted" style="margin:8px 0"></p>
     <div class="actions" style="justify-content:space-between;margin-top:12px">
-      <button type="button" class="danger" id="clearFbBtn">Use Local Mode</button>
+      <button type="button" class="danger" id="clearFbBtn">Reset to Default Project</button>
       <div class="actions">
         <button type="button" class="secondary" onclick="closeFbModal()">Close</button>
         <button type="button" id="saveFbBtn">Connect Firebase</button>
@@ -380,8 +380,17 @@ import {
   onSnapshot, getDoc
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const STORAGE_KEY = "abayneh_multi_prize_draw_fb_v1";
-const FB_CONFIG_KEY = "abayneh_firebase_config_v1";
+const STORAGE_KEY = "abayneh_multi_prize_draw_fb_v2";
+const FB_CONFIG_KEY = "abayneh_firebase_config_v2";
+
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
+  authDomain: "digaf-credit-hub-c6f6c.firebaseapp.com",
+  projectId: "digaf-credit-hub-c6f6c",
+  storageBucket: "digaf-credit-hub-c6f6c.firebasestorage.app",
+  messagingSenderId: "590084446784",
+  appId: "1:590084446784:web:2139488329a9fbef27dda5"
+};
 
 const DEFAULT_POOLS = [
   { id: "pool_car", name: "1st Prize — Car / መኪና", type: "Car / መኪና", value: 2500000, quota: 1 },
@@ -426,6 +435,7 @@ let isFirebaseConnected = false;
 let isFirebaseAdmin = false;
 let localAdminUnlocked = false;
 let unsubscribers = [];
+let ticketUnsub = null;
 let deferredPrompt = null;
 
 function defaultState() {
@@ -498,10 +508,41 @@ function parseFirebaseConfig(rawText) {
 }
 
 function cleanupListeners() {
-  unsubscribers.forEach(fn => {
-    try { fn(); } catch {}
-  });
+  unsubscribers.forEach(fn => { try { fn(); } catch {} });
   unsubscribers = [];
+  if (ticketUnsub) {
+    try { ticketUnsub(); } catch {}
+    ticketUnsub = null;
+  }
+}
+
+function syncLatestWinnerToStage() {
+  if (!state.winners.length) return;
+  const latest = state.winners[0];
+  document.getElementById("stagePrizeBadge").textContent = latest.poolName || "PRIZE STAGE";
+  document.getElementById("stageTicket").textContent = latest.ticket || "— — —";
+  document.getElementById("stageWinnerName").textContent =
+    `${latest.winnerName || "Winner"}${latest.country && latest.country !== "—" ? " (" + latest.country + ")" : ""}`;
+  document.getElementById("stageVerifyCode").textContent =
+    `Verification Code: ${latest.code || "—"} • ${latest.drawnAt || ""}`;
+}
+
+function attachAdminTicketListener() {
+  if (!db) return;
+  if (ticketUnsub) {
+    try { ticketUnsub(); } catch {}
+    ticketUnsub = null;
+  }
+  if (!isFirebaseAdmin) {
+    state.participants = [];
+    renderAll();
+    return;
+  }
+  ticketUnsub = onSnapshot(collection(db, "tickets"), (snap) => {
+    state.participants = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    saveState();
+    renderAll();
+  }, (err) => console.warn("Tickets listener:", err.message));
 }
 
 async function initFirebaseFromStorage() {
@@ -510,16 +551,14 @@ async function initFirebaseFromStorage() {
   isFirebaseAdmin = false;
 
   const rawCfg = localStorage.getItem(FB_CONFIG_KEY);
-  if (!rawCfg) {
+  const cfg = rawCfg ? parseFirebaseConfig(rawCfg) : DEFAULT_FIREBASE_CONFIG;
+
+  if (!cfg || !cfg.apiKey || !cfg.projectId) {
     renderAll();
     return;
   }
 
   try {
-    const cfg = parseFirebaseConfig(rawCfg);
-    if (!cfg || !cfg.apiKey || !cfg.projectId) {
-      throw new Error("Incomplete Firebase config");
-    }
     const app = getApps().length ? getApps()[0] : initializeApp(cfg);
     auth = getAuth(app);
     db = getFirestore(app);
@@ -528,6 +567,7 @@ async function initFirebaseFromStorage() {
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         isFirebaseAdmin = false;
+        attachAdminTicketListener();
         renderAll();
         return;
       }
@@ -537,6 +577,7 @@ async function initFirebaseFromStorage() {
       } catch {
         isFirebaseAdmin = false;
       }
+      attachAdminTicketListener();
       renderAll();
     });
 
@@ -547,21 +588,16 @@ async function initFirebaseFromStorage() {
         saveState();
         renderAll();
       }
-    }));
-
-    unsubscribers.push(onSnapshot(collection(db, "tickets"), (snap) => {
-      state.participants = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      saveState();
-      renderAll();
-    }));
+    }, (err) => console.warn("Pools listener:", err.message)));
 
     unsubscribers.push(onSnapshot(collection(db, "winners"), (snap) => {
       const wins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       wins.sort((a, b) => (b.drawnAtMs || 0) - (a.drawnAtMs || 0));
       state.winners = wins;
       saveState();
+      syncLatestWinnerToStage();
       renderAll();
-    }));
+    }, (err) => console.warn("Winners listener:", err.message)));
 
     unsubscribers.push(onSnapshot(doc(db, "settings", "drawConfig"), (snap) => {
       if (snap.exists()) {
@@ -585,7 +621,7 @@ async function initFirebaseFromStorage() {
         saveState();
         renderAll();
       }
-    }));
+    }, (err) => console.warn("Settings listener:", err.message)));
 
     renderAll();
   } catch (err) {
@@ -611,7 +647,8 @@ window.closeVoucherModal = function () {
 };
 
 document.getElementById("fbConfigBtn").addEventListener("click", () => {
-  document.getElementById("fbConfigTextarea").value = localStorage.getItem(FB_CONFIG_KEY) || "";
+  document.getElementById("fbConfigTextarea").value =
+    localStorage.getItem(FB_CONFIG_KEY) || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
   document.getElementById("fbModal").classList.remove("hidden");
 });
 
@@ -627,20 +664,17 @@ document.getElementById("saveFbBtn").addEventListener("click", async () => {
     }
     localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(parsed, null, 2));
     msg.style.color = "var(--ok)";
-    msg.textContent = "Firebase config saved. Connecting...";
-    await initFirebaseFromStorage();
-    setTimeout(closeFbModal, 500);
+    msg.textContent = "Firebase config saved. Reloading...";
+    setTimeout(() => location.reload(), 400);
   } catch (e) {
     msg.style.color = "var(--bad)";
     msg.textContent = "Could not parse config: " + e.message;
   }
 });
 
-document.getElementById("clearFbBtn").addEventListener("click", async () => {
+document.getElementById("clearFbBtn").addEventListener("click", () => {
   localStorage.removeItem(FB_CONFIG_KEY);
-  document.getElementById("fbConfigTextarea").value = "";
-  await initFirebaseFromStorage();
-  closeFbModal();
+  location.reload();
 });
 
 document.getElementById("authBtn").addEventListener("click", async () => {
@@ -807,7 +841,7 @@ document.getElementById("lookupBtn").addEventListener("click", () => {
     return;
   }
 
-  out.innerHTML = `<span class="pill bad">Not Found</span> <span class="muted">No ticket or verification code matched "${esc(q)}".</span>`;
+  out.innerHTML = `<span class="pill info">Not in Drawn Winners</span> <span class="muted">No drawn winner matched "${esc(q)}".</span>`;
 });
 
 document.getElementById("clearLookupBtn").addEventListener("click", () => {
