@@ -1,8 +1,9 @@
-const CACHE_NAME = "global-multi-prize-draw-v1";
+const CACHE_NAME = "abayneh-multi-prize-draw-v1";
 const ASSETS = [
   "./",
   "./index.html",
-  "./manifest.json"
+  "./manifest.json",
+  "./sw.js"
 ];
 
 self.addEventListener("install", (event) => {
