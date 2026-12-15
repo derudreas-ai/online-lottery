@@ -1,8 +1,8 @@
 {
-  "id": "/global-multi-prize-draw/",
-  "name": "Global Multi-Prize Draw Hub",
-  "short_name": "Prize Draw",
-  "description": "Multi-category and multi-currency draw management PWA for cars, bajaj, motorbikes, gold, laptops, and phones.",
+  "id": "/abayneh-multi-prize-draw/",
+  "name": "Abayneh Multi-Prize Draw Hub",
+  "short_name": "Abayneh Draw",
+  "description": "Abayneh multi-category and multi-currency draw PWA for cars, Bajaj, motorbikes, gold, laptops, and smartphones.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
