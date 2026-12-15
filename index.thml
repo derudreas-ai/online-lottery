@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="am">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="./manifest.json">
+  <title>Global Multi-Prize Draw Hub | ዓለም አቀፍ የብዙ እጣ ማውጫ</title>
+  <style>
+    :root{
+      --bg:#f4f6fb;--card:#ffffff;--ink:#0f172a;--muted:#5b657a;--line:#e2e8f0;
+      --brand:#1d4ed8;--brand2:#0f172a;--gold:#d97706;--gold-soft:#fef3c7;
+      --ok:#15803d;--ok-bg:#dcfce7;--bad:#b91c1c;--bad-bg:#fee2e2;
+      --info:#0369a1;--info-bg:#e0f2fe;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+    header{background:linear-gradient(120deg,#0f172a,#1e3a8a 60%,#1d4ed8);color:#fff;padding:16px 20px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    header h1{margin:0;font-size:18px;letter-spacing:.2px}
+    header small{display:block;opacity:.88;font-size:12px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    button,select,input,textarea{font:inherit}
+    button{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer;transition:.15s}
+    button:hover{filter:brightness(1.06)}
+    button.secondary{background:#e2e8f0;color:var(--ink)}
+    button.gold{background:var(--gold);color:#fff}
+    button.danger{background:var(--bad-bg);color:var(--bad);border:1px solid #fecaca}
+    button.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.28)}
+    main{max-width:1240px;margin:18px auto;padding:0 14px 60px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 6px 22px rgba(15,23,42,.05);margin-bottom:14px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
+    .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
+    .kpi{background:#f8fafc;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:14px}
+    .kpi span{display:block;font-size:12px;color:var(--muted);font-weight:700}
+    .kpi b{display:block;font-size:21px;margin:4px 0;color:var(--brand2)}
+    .kpi small{color:var(--muted);font-size:11.5px}
+    label{display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#1e293b}
+    input,select,textarea{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:var(--ink)}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+    .tab{background:#fff;color:var(--ink);border:1px solid var(--line)}
+    .tab.active{background:var(--brand2);color:#fff;border-color:var(--brand2)}
+    .hidden{display:none!important}
+    .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#e2e8f0;color:var(--ink)}
+    .pill.ok{background:var(--ok-bg);color:var(--ok)}
+    .pill.bad{background:var(--bad-bg);color:var(--bad)}
+    .pill.info{background:var(--info-bg);color:var(--info)}
+    .pill.gold{background:var(--gold-soft);color:#92400e}
+    .muted{color:var(--muted);font-size:12.5px}
+    .section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    .winner-stage{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:22px;border:2px solid var(--gold);text-align:center}
+    .winner-ticket{font-size:32px;font-weight:900;letter-spacing:1px;color:#fde68a;margin:8px 0}
+    .winner-meta{font-size:14px;opacity:.92}
+    .table-wrap{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    th{background:#f8fafc;color:#334155;font-size:11.5px;text-transform:uppercase}
+    .item-box{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#fff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    @media print{
+      .no-print{display:none!important}
+      body{background:#fff}
+      .card{box-shadow:none;border:1px solid #ddd}
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="hdrTitle">Global Multi-Prize Draw Hub</h1>
+    <small id="hdrSub">Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Multi-Category & Multi-Currency PWA</small>
+  </div>
+  <div class="actions no-print">
+    <select id="langSelect" style="width:auto;padding:7px 10px">
+      <option value="am">አማርኛ (AM)</option>
+      <option value="en">English (EN)</option>
+    </select>
+    <select id="currencySelect" style="width:auto;padding:7px 10px">
+      <option value="ETB">ETB</option>
+      <option value="USD">USD ($)</option>
+      <option value="EUR">EUR (€)</option>
+      <option value="GBP">GBP (£)</option>
+      <option value="AED">AED</option>
+      <option value="SAR">SAR</option>
+    </select>
+    <button type="button" class="ghost hidden" id="installBtn">Install App</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="section-title">
+      <div>
+        <h2 style="margin:0" id="overviewTitle">Draw & Prize Overview</h2>
+        <span class="muted" id="overviewSub">Manage prize categories, participant tickets, live draws, and audit logs.</span>
+      </div>
+      <div class="actions no-print">
+        <button type="button" class="secondary" id="exportCsvBtn">Export CSV</button>
+        <button type="button" class="secondary" id="exportJsonBtn">JSON Backup</button>
+        <button type="button" class="gold" onclick="window.print()">Print Report</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="kpi"><span id="kpiPoolsLbl">Prize Categories</span><b id="kpiPools">0</b><small id="kpiPoolsSub">Active prize pools</small></div>
+      <div class="kpi"><span id="kpiTicketsLbl">Registered Tickets</span><b id="kpiTickets">0</b><small id="kpiTicketsSub">Total participants</small></div>
+      <div class="kpi"><span id="kpiWinnersLbl">Drawn Winners</span><b id="kpiWinners">0</b><small id="kpiWinnersSub">Verified draw results</small></div>
+      <div class="kpi"><span id="kpiPrizeValLbl">Total Prize Value</span><b id="kpiPrizeVal">0</b><small id="kpiPrizeValSub">Across configured prizes</small></div>
+    </div>
+  </section>
+
+  <nav class="tabs no-print">
+    <button type="button" class="tab active" data-tab="drawTab" id="navDraw">Live Draw</button>
+    <button type="button" class="tab" data-tab="poolsTab" id="navPools">Prize Categories</button>
+    <button type="button" class="tab" data-tab="participantsTab" id="navParticipants">Participants & Tickets</button>
+    <button type="button" class="tab" data-tab="winnersTab" id="navWinners">Winners & Audit</button>
+    <button type="button" class="tab" data-tab="rulesTab" id="navRules">Rules & Notice</button>
+  </nav>
+
+  <!-- 1. LIVE DRAW -->
+  <section id="drawTab" class="tabpage">
+    <div class="grid2">
+      <div class="card">
+        <h3 style="margin-top:0" id="drawCtrlTitle">Select Prize & Run Draw</h3>
+        <div class="formgrid">
+          <div>
+            <label id="drawPoolLbl">Prize Category</label>
+            <select id="drawPoolSelect" onchange="renderDrawStage()"></select>
+          </div>
+          <div>
+            <label id="drawCountLbl">Winners to Draw Now</label>
+            <input id="drawCountInput" type="number" min="1" max="50" value="1">
+          </div>
+        </div>
+        <div style="margin-bottom:12px">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer">
+            <input id="excludePreviousWinners" type="checkbox" checked style="width:auto">
+            <span id="excludeLbl">Prevent already-winning tickets from winning again</span>
+          </label>
+        </div>
+        <div class="actions">
+          <button type="button" class="gold" id="runDrawBtn" style="padding:11px 18px;font-size:15px">Draw Winner(s)</button>
+          <button type="button" class="secondary" id="clearStageBtn">Clear Stage</button>
+        </div>
+        <p class="muted" id="eligibleCountHint" style="margin-top:10px"></p>
+      </div>
+
+      <div class="winner-stage">
+        <div class="pill gold" id="stagePrizeBadge">PRIZE STAGE</div>
+        <div class="winner-ticket" id="stageTicket">— — —</div>
+        <div class="winner-meta" id="stageWinnerName">Select a prize category and press Draw Winner(s)</div>
+        <div class="muted" style="color:#cbd5e1;margin-top:8px" id="stageVerifyCode">Verification Code: —</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. PRIZE CATEGORIES -->
+  <section id="poolsTab" class="tabpage hidden">
+    <div class="card">
+      <h3 style="margin-top:0" id="addPoolTitle">Add / Configure Prize Category</h3>
+      <form id="poolForm">
+        <div class="formgrid">
+          <div><label id="poolNameLbl">Prize Name *</label><input id="poolName" required placeholder="e.g. Car / መኪና, Bajaj / ባጃጅ, Gold / ወርቅ"></div>
+          <div>
+            <label id="poolTypeLbl">Item Type</label>
+            <select id="poolType">
+              <option value="Car / መኪና">Car / መኪና</option>
+              <option value="Bajaj / ባጃጅ">Bajaj / ባጃጅ</option>
+              <option value="Motorbike / ሞተር">Motorbike / ሞተር</option>
+              <option value="Gold / ወርቅ">Gold / ወርቅ</option>
+              <option value="Laptop / ላፕቶፕ">Laptop / ላፕቶፕ</option>
+              <option value="Smartphone / ስልክ">Smartphone / ስልክ</option>
+              <option value="Other / ሌላ">Other / ሌላ</option>
+            </select>
+          </div>
+          <div><label id="poolValueLbl">Estimated Value</label><input id="poolValue" type="number" min="0" step="0.01" value="0"></div>
+          <div><label id="poolQuotaLbl">Planned Winners</label><input id="poolQuota" type="number" min="1" value="1"></div>
+        </div>
+        <button type="submit" id="savePoolBtn">Save Prize Category</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0" id="poolListTitle">Active Prize Categories</h3>
+      <div id="poolsList"></div>
+    </div>
+  </section>
+
+  <!-- 3. PARTICIPANTS & TICKETS -->
+  <section id="participantsTab" class="tabpage hidden">
+    <div class="card">
+      <h3 style="margin-top:0" id="regTitle">Register Participant / Ticket</h3>
+      <form id="participantForm">
+        <div class="formgrid">
+          <div><label id="pNameLbl">Full Name *</label><input id="pName" required placeholder="Participant name"></div>
+          <div><label id="pTicketLbl">Ticket / Entry Number *</label><input id="pTicket" required placeholder="e.g. TKT-1001"></div>
+          <div><label id="pPhoneLbl">Phone / Contact</label><input id="pPhone" placeholder="+251... / email"></div>
+          <div><label id="pCountryLbl">Country / Region</label><input id="pCountry" placeholder="e.g. Ethiopia, UAE, Kenya"></div>
+          <div>
+            <label id="pPoolLbl">Assigned Prize Category</label>
+            <select id="pPool"></select>
+          </div>
+          <div>
+            <label id="pStatusLbl">Eligibility</label>
+            <select id="pEligible">
+              <option value="Eligible">Eligible</option>
+              <option value="Pending Payment">Pending Payment</option>
+              <option value="Disqualified">Disqualified</option>
+            </select>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" id="addParticipantBtn">Add Ticket</button>
+          <button type="button" class="secondary" id="genBulkBtn">+ Generate 10 Sample Tickets</button>
+        </div>
+      </form>
+      <p class="muted" id="participantMsg"></p>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <h3 style="margin:0" id="pListTitle">Registered Tickets</h3>
+        <input id="pSearch" placeholder="Search ticket, name, phone, country..." oninput="renderParticipants()" style="max-width:280px">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Participant</th>
+              <th>Contact & Region</th>
+              <th>Prize Pool</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="participantsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. WINNERS & AUDIT -->
+  <section id="winnersTab" class="tabpage hidden">
+    <div class="card">
+      <h3 style="margin-top:0" id="winnersLogTitle">Drawn Winners & Payout Tracking</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date & Time</th>
+              <th>Prize</th>
+              <th>Winning Ticket</th>
+              <th>Winner</th>
+              <th>Verification Code</th>
+              <th>Payout Status</th>
+            </tr>
+          </thead>
+          <tbody id="winnersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. RULES & NOTICE -->
+  <section id="rulesTab" class="tabpage hidden">
+    <div class="card">
+      <h3 style="margin-top:0" id="rulesTitle">Draw Rules & Public Announcement Notice</h3>
+      <p class="muted" id="rulesHint">Customize your official draw terms, prize claim deadlines, and legal compliance notes before going live.</p>
+      <textarea id="rulesText" rows="8" oninput="saveRules()">1. Only verified and eligible tickets registered before the draw cutoff qualify.
+2. Random selection runs fairly across eligible entries for each prize category (Car, Bajaj, Motorbike, Gold, Laptop, Smartphone, etc.).
+3. Winners must present valid ID and their winning ticket / verification code within the stated claim window.
+4. Organizers must comply with applicable local/international promotional draw regulations and protect participant contact details.</textarea>
+    </div>
+  </section>
+</main>
+
+<script>
+const STORAGE_KEY = "global_multi_prize_draw_v1";
+const DEFAULT_POOLS = [
+  { id: "pool_car", name: "1st Prize — Car / መኪና", type: "Car / መኪና", value: 2500000, quota: 1 },
+  { id: "pool_bajaj", name: "2nd Prize — Bajaj / ባጃጅ", type: "Bajaj / ባጃጅ", value: 650000, quota: 1 },
+  { id: "pool_moto", name: "3rd Prize — Motorbike / ሞተር", type: "Motorbike / ሞተር", value: 280000, quota: 2 },
+  { id: "pool_gold", name: "Gold Prize / ወርቅ", type: "Gold / ወርቅ", value: 150000, quota: 3 },
+  { id: "pool_laptop", name: "Laptop / ላፕቶፕ", type: "Laptop / ላፕቶፕ", value: 85000, quota: 3 },
+  { id: "pool_phone", name: "Smartphone / ስልክ", type: "Smartphone / ስልክ", value: 35000, quota: 5 }
+];
+
+const I18N = {
+  am: {
+    hdrTitle: "ዓለም አቀፍ የብዙ እጣ ማውጫ (Multi-Prize Draw Hub)",
+    hdrSub: "መኪና • ባጃጅ • ሞተር • ወርቅ • ላፕቶፕ • ስልክ — ለብዙ እጣ እና ምንዛሪ የሚሆን PWA",
+    overviewTitle: "የእጣ እና የሽልማት አጠቃላይ እይታ",
+    navDraw: "ቀጥታ እጣ ማውጫ",
+    navPools: "የእጣ ምድቦች",
+    navParticipants: "ተሳታፊዎች እና ትኬቶች",
+    navWinners: "አሸናፊዎች እና ሪፖርት",
+    navRules: "ደንብ እና ማስታወሻ",
+    runDrawBtn: "እጣ አውጣ (Draw)",
+    installBtn: "አፕ ጫን (Install)"
+  },
+  en: {
+    hdrTitle: "Global Multi-Prize Draw Hub",
+    hdrSub: "Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Multi-Category & Multi-Currency PWA",
+    overviewTitle: "Draw & Prize Overview",
+    navDraw: "Live Draw",
+    navPools: "Prize Categories",
+    navParticipants: "Participants & Tickets",
+    navWinners: "Winners & Audit",
+    navRules: "Rules & Notice",
+    runDrawBtn: "Draw Winner(s)",
+    installBtn: "Install App"
+  }
+};
+
+let state = loadState();
+let deferredPrompt = null;
+
+function defaultState() {
+  return {
+    lang: "am",
+    currency: "ETB",
+    pools: DEFAULT_POOLS,
+    participants: [],
+    winners: [],
+    rules: document.getElementById("rulesText")?.value || ""
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    return { ...defaultState(), ...JSON.parse(raw) };
+  } catch {
+    return defaultState();
+  }
+}
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function fmtMoney(n) {
+  const cur = state.currency || "ETB";
+  return `${cur} ${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}
+
+function cryptoRandomInt(maxExclusive) {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return arr[0] % maxExclusive;
+}
+
+function makeVerifyCode(ticket, poolName) {
+  const rand = cryptoRandomInt(900000) + 100000;
+  const cleanPool = String(poolName || "PRZ").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "PRZ";
+  return `${cleanPool}-${rand}-${String(ticket).slice(-4).toUpperCase()}`;
+}
+
+// Tabs
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tabpage").forEach(p => p.classList.add("hidden"));
+    btn.classList.add("active");
+    document.getElementById(btn.dataset.tab).classList.remove("hidden");
+  });
+});
+
+// Language & Currency
+const langSelect = document.getElementById("langSelect");
+const currencySelect = document.getElementById("currencySelect");
+langSelect.value = state.lang;
+currencySelect.value = state.currency;
+
+function applyLanguage() {
+  const t = I18N[state.lang] || I18N.am;
+  document.getElementById("hdrTitle").textContent = t.hdrTitle;
+  document.getElementById("hdrSub").textContent = t.hdrSub;
+  document.getElementById("overviewTitle").textContent = t.overviewTitle;
+  document.getElementById("navDraw").textContent = t.navDraw;
+  document.getElementById("navPools").textContent = t.navPools;
+  document.getElementById("navParticipants").textContent = t.navParticipants;
+  document.getElementById("navWinners").textContent = t.navWinners;
+  document.getElementById("navRules").textContent = t.navRules;
+  document.getElementById("runDrawBtn").textContent = t.runDrawBtn;
+  document.getElementById("installBtn").textContent = t.installBtn;
+}
+
+langSelect.addEventListener("change", () => {
+  state.lang = langSelect.value;
+  saveState();
+  applyLanguage();
+});
+
+currencySelect.addEventListener("change", () => {
+  state.currency = currencySelect.value;
+  saveState();
+  renderAll();
+});
+
+// Pools
+document.getElementById("poolForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = document.getElementById("poolName").value.trim();
+  const type = document.getElementById("poolType").value;
+  const value = Number(document.getElementById("poolValue").value || 0);
+  const quota = Math.max(1, Number(document.getElementById("poolQuota").value || 1));
+  if (!name) return;
+
+  state.pools.push({
+    id: "pool_" + Date.now() + "_" + cryptoRandomInt(999),
+    name, type, value, quota
+  });
+  saveState();
+  e.target.reset();
+  document.getElementById("poolQuota").value = 1;
+  renderAll();
+});
+
+function deletePool(id) {
+  if (state.pools.length <= 1) return alert("At least one prize category must remain.");
+  state.pools = state.pools.filter(p => p.id !== id);
+  saveState();
+  renderAll();
+}
+
+// Participants
+document.getElementById("participantForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = document.getElementById("pName").value.trim();
+  const ticket = document.getElementById("pTicket").value.trim();
+  const phone = document.getElementById("pPhone").value.trim();
+  const country = document.getElementById("pCountry").value.trim();
+  const poolId = document.getElementById("pPool").value;
+  const status = document.getElementById("pEligible").value;
+  const msgEl = document.getElementById("participantMsg");
+
+  if (state.participants.some(p => p.ticket.toLowerCase() === ticket.toLowerCase())) {
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = `Duplicate ticket number rejected: ${ticket}`;
+    return;
+  }
+
+  state.participants.push({
+    id: "tkt_" + Date.now() + "_" + cryptoRandomInt(9999),
+    name, ticket, phone, country, poolId, status
+  });
+  saveState();
+  e.target.reset();
+  document.getElementById("pPool").value = poolId;
+  msgEl.style.color = "var(--ok)";
+  msgEl.textContent = `Ticket ${ticket} registered.`;
+  renderAll();
+});
+
+document.getElementById("genBulkBtn").addEventListener("click", () => {
+  const poolId = document.getElementById("pPool").value || state.pools[0]?.id || "pool_car";
+  const baseNum = 1000 + state.participants.length + 1;
+  for (let i = 0; i < 10; i++) {
+    const tkt = `TKT-${baseNum + i}`;
+    if (!state.participants.some(p => p.ticket === tkt)) {
+      state.participants.push({
+        id: "tkt_" + Date.now() + "_" + i + "_" + cryptoRandomInt(999),
+        name: `Participant ${baseNum + i}`,
+        ticket: tkt,
+        phone: `+251-911-00${10 + i}`,
+        country: "Ethiopia",
+        poolId,
+        status: "Eligible"
+      });
+    }
+  }
+  saveState();
+  renderAll();
+});
+
+function removeParticipant(id) {
+  state.participants = state.participants.filter(p => p.id !== id);
+  saveState();
+  renderAll();
+}
+
+// Draw Engine
+document.getElementById("runDrawBtn").addEventListener("click", () => {
+  const poolId = document.getElementById("drawPoolSelect").value;
+  const pool = state.pools.find(p => p.id === poolId);
+  if (!pool) return alert("Select a prize category first.");
+
+  const count = Math.max(1, Number(document.getElementById("drawCountInput").value || 1));
+  const excludeWon = document.getElementById("excludePreviousWinners").checked;
+  const wonTickets = new Set(state.winners.map(w => w.ticket));
+
+  const candidates = state.participants.filter(p => {
+    if (p.status !== "Eligible") return false;
+    const poolMatch = !p.poolId || p.poolId === pool.id;
+    if (!poolMatch) return false;
+    if (excludeWon && wonTickets.has(p.ticket)) return false;
+    return true;
+  });
+
+  if (!candidates.length) {
+    return alert("No eligible tickets available for this prize draw.");
+  }
+
+  const poolCopy = [...candidates];
+  const picks = [];
+  const actualCount = Math.min(count, poolCopy.length);
+
+  for (let i = 0; i < actualCount; i++) {
+    const idx = cryptoRandomInt(poolCopy.length);
+    picks.push(poolCopy[idx]);
+    poolCopy.splice(idx, 1);
+  }
+
+  const nowStr = new Date().toLocaleString();
+  picks.forEach(win => {
+    state.winners.unshift({
+      id: "win_" + Date.now() + "_" + cryptoRandomInt(9999),
+      drawnAt: nowStr,
+      poolId: pool.id,
+      poolName: pool.name,
+      ticket: win.ticket,
+      winnerName: win.name,
+      phone: win.phone || "—",
+      country: win.country || "—",
+      code: makeVerifyCode(win.ticket, pool.name),
+      payoutStatus: "Pending Claim"
+    });
+  });
+
+  saveState();
+  const first = picks[0];
+  document.getElementById("stagePrizeBadge").textContent = pool.name;
+  document.getElementById("stageTicket").textContent = picks.length > 1
+    ? picks.map(x => x.ticket).join(" • ")
+    : first.ticket;
+  document.getElementById("stageWinnerName").textContent = picks.length > 1
+    ? `${picks.length} winners drawn: ${picks.map(x => x.name).join(", ")}`
+    : `${first.name}${first.country ? " (" + first.country + ")" : ""}`;
+  document.getElementById("stageVerifyCode").textContent = `Verification Code: ${state.winners[0].code} • ${nowStr}`;
+  renderAll();
+});
+
+document.getElementById("clearStageBtn").addEventListener("click", () => {
+  document.getElementById("stagePrizeBadge").textContent = "PRIZE STAGE";
+  document.getElementById("stageTicket").textContent = "— — —";
+  document.getElementById("stageWinnerName").textContent = "Ready for next draw";
+  document.getElementById("stageVerifyCode").textContent = "Verification Code: —";
+});
+
+function togglePayoutStatus(winnerId) {
+  const w = state.winners.find(item => item.id === winnerId);
+  if (!w) return;
+  w.payoutStatus = w.payoutStatus === "Pending Claim" ? "Claimed / Delivered" : "Pending Claim";
+  saveState();
+  renderWinners();
+}
+
+function saveRules() {
+  state.rules = document.getElementById("rulesText").value;
+  saveState();
+}
+
+function renderPools() {
+  const poolSelects = ["drawPoolSelect", "pPool"];
+  poolSelects.forEach(id => {
+    const sel = document.getElementById(id);
+    const prev = sel.value;
+    sel.innerHTML = state.pools.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    if (state.pools.some(p => p.id === prev)) sel.value = prev;
+  });
+
+  document.getElementById("poolsList").innerHTML = state.pools.map(p => `
+    <div class="item-box">
+      <div>
+        <b>${esc(p.name)}</b> <span class="pill info">${esc(p.type)}</span>
+        <div class="muted">Value: <b>${fmtMoney(p.value)}</b> · Planned Winners: <b>${p.quota}</b></div>
+      </div>
+      <button type="button" class="danger" onclick="deletePool('${esc(p.id)}')">Remove</button>
+    </div>
+  `).join("");
+
+  const selectedPoolId = document.getElementById("drawPoolSelect").value;
+  const excludeWon = document.getElementById("excludePreviousWinners").checked;
+  const wonTickets = new Set(state.winners.map(w => w.ticket));
+  const eligible = state.participants.filter(p =>
+    p.status === "Eligible" &&
+    (!p.poolId || p.poolId === selectedPoolId) &&
+    (!excludeWon || !wonTickets.has(p.ticket))
+  );
+  document.getElementById("eligibleCountHint").textContent =
+    `Eligible tickets for selected prize: ${eligible.length}`;
+}
+
+function renderDrawStage() {
+  renderPools();
+}
+
+function renderParticipants() {
+  const q = (document.getElementById("pSearch")?.value || "").trim().toLowerCase();
+  const poolMap = Object.fromEntries(state.pools.map(p => [p.id, p.name]));
+  const rows = state.participants.filter(p => {
+    if (!q) return true;
+    return [p.ticket, p.name, p.phone, p.country, poolMap[p.poolId] || ""].join(" ").toLowerCase().includes(q);
+  });
+
+  document.getElementById("participantsBody").innerHTML = rows.map(p => `
+    <tr>
+      <td><b>${esc(p.ticket)}</b></td>
+      <td>${esc(p.name)}</td>
+      <td>${esc(p.phone || "—")}<br><span class="muted">${esc(p.country || "—")}</span></td>
+      <td>${esc(poolMap[p.poolId] || "All Pools")}</td>
+      <td><span class="pill ${p.status === "Eligible" ? "ok" : "bad"}">${esc(p.status)}</span></td>
+      <td><button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removeParticipant('${esc(p.id)}')">Delete</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">No tickets registered yet.</td></tr>`;
+}
+
+function renderWinners() {
+  document.getElementById("winnersBody").innerHTML = state.winners.map(w => `
+    <tr>
+      <td>${esc(w.drawnAt)}</td>
+      <td><b>${esc(w.poolName)}</b></td>
+      <td><span class="pill gold">${esc(w.ticket)}</span></td>
+      <td><b>${esc(w.winnerName)}</b><br><span class="muted">${esc(w.phone)} · ${esc(w.country)}</span></td>
+      <td><code>${esc(w.code)}</code></td>
+      <td>
+        <button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="togglePayoutStatus('${esc(w.id)}')">
+          ${esc(w.payoutStatus)}
+        </button>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">No winners drawn yet.</td></tr>`;
+}
+
+function renderKpis() {
+  const totalPrizeVal = state.pools.reduce((sum, p) => sum + Number(p.value || 0) * Number(p.quota || 1), 0);
+  document.getElementById("kpiPools").textContent = state.pools.length;
+  document.getElementById("kpiTickets").textContent = state.participants.length;
+  document.getElementById("kpiWinners").textContent = state.winners.length;
+  document.getElementById("kpiPrizeVal").textContent = fmtMoney(totalPrizeVal);
+}
+
+function renderAll() {
+  applyLanguage();
+  renderKpis();
+  renderPools();
+  renderParticipants();
+  renderWinners();
+}
+
+// Exports
+function downloadFile(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 800);
+}
+
+document.getElementById("exportCsvBtn").addEventListener("click", () => {
+  const headers = ["DrawnAt", "Prize", "Ticket", "WinnerName", "Phone", "Country", "VerificationCode", "PayoutStatus"];
+  const lines = [headers, ...state.winners.map(w => [
+    w.drawnAt, w.poolName, w.ticket, w.winnerName, w.phone, w.country, w.code, w.payoutStatus
+  ])].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
+  downloadFile(lines.join("\n"), "multi_prize_winners.csv", "text/csv;charset=utf-8;");
+});
+
+document.getElementById("exportJsonBtn").addEventListener("click", () => {
+  downloadFile(JSON.stringify(state, null, 2), "multi_prize_draw_backup.json", "application/json");
+});
+
+// PWA Install & Service Worker
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById("installBtn").classList.remove("hidden");
+});
+
+document.getElementById("installBtn").addEventListener("click", async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById("installBtn").classList.add("hidden");
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+if (state.rules) document.getElementById("rulesText").value = state.rules;
+renderAll();
+</script>
+</body>
+</html>
