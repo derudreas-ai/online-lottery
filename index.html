@@ -57,6 +57,8 @@
     th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
     th{background:#f8fafc;color:#334155;font-size:11.5px;text-transform:uppercase}
     .item-box{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#fff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);display:grid;place-items:center;padding:16px;z-index:60}
+    .modal-card{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:20px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.25)}
     @media print{
       .no-print{display:none!important}
       body{background:#fff}
@@ -71,6 +73,8 @@
     <small id="hdrSub">Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Multi-Category & Multi-Currency PWA</small>
   </div>
   <div class="actions no-print">
+    <span class="pill gold" id="roleBadge">Role: Admin</span>
+    <button type="button" class="ghost" id="roleSwitchBtn">Switch to Participant View</button>
     <select id="langSelect" style="width:auto;padding:7px 10px">
       <option value="am">አማርኛ (AM)</option>
       <option value="en">English (EN)</option>
@@ -95,7 +99,7 @@
         <span class="muted" id="overviewSub">Manage prize categories, participant tickets, live draws, and audit logs.</span>
       </div>
       <div class="actions no-print">
-        <button type="button" class="secondary" id="exportCsvBtn">Export CSV</button>
+        <button type="button" class="secondary" id="exportCsvBtn">Export Winners CSV</button>
         <button type="button" class="secondary" id="exportJsonBtn">JSON Backup</button>
         <button type="button" class="gold" onclick="window.print()">Print Report</button>
       </div>
@@ -109,10 +113,26 @@
     </div>
   </section>
 
+  <!-- Participant Quick Ticket / Verification Lookup -->
+  <section class="card no-print">
+    <div class="section-title" style="margin-bottom:8px">
+      <div>
+        <h3 style="margin:0" id="lookupTitle">Ticket & Winner Verification Lookup</h3>
+        <span class="muted" id="lookupSub">Enter a ticket number (e.g. TKT-1001) or verification code to check eligibility or winning status.</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input id="lookupInput" placeholder="Ticket number or verification code..." style="max-width:340px">
+      <button type="button" id="lookupBtn">Check Status</button>
+      <button type="button" class="secondary" id="clearLookupBtn">Clear</button>
+    </div>
+    <div id="lookupResult" style="margin-top:10px"></div>
+  </section>
+
   <nav class="tabs no-print">
     <button type="button" class="tab active" data-tab="drawTab" id="navDraw">Live Draw</button>
-    <button type="button" class="tab" data-tab="poolsTab" id="navPools">Prize Categories</button>
-    <button type="button" class="tab" data-tab="participantsTab" id="navParticipants">Participants & Tickets</button>
+    <button type="button" class="tab admin-only" data-tab="poolsTab" id="navPools">Prize Categories</button>
+    <button type="button" class="tab admin-only" data-tab="participantsTab" id="navParticipants">Participants & Tickets</button>
     <button type="button" class="tab" data-tab="winnersTab" id="navWinners">Winners & Audit</button>
     <button type="button" class="tab" data-tab="rulesTab" id="navRules">Rules & Notice</button>
   </nav>
@@ -120,7 +140,7 @@
   <!-- 1. LIVE DRAW -->
   <section id="drawTab" class="tabpage">
     <div class="grid2">
-      <div class="card">
+      <div class="card admin-only">
         <h3 style="margin-top:0" id="drawCtrlTitle">Select Prize & Run Draw</h3>
         <div class="formgrid">
           <div>
@@ -154,8 +174,8 @@
     </div>
   </section>
 
-  <!-- 2. PRIZE CATEGORIES -->
-  <section id="poolsTab" class="tabpage hidden">
+  <!-- 2. PRIZE CATEGORIES (ADMIN ONLY) -->
+  <section id="poolsTab" class="tabpage hidden admin-only">
     <div class="card">
       <h3 style="margin-top:0" id="addPoolTitle">Add / Configure Prize Category</h3>
       <form id="poolForm">
@@ -186,8 +206,8 @@
     </div>
   </section>
 
-  <!-- 3. PARTICIPANTS & TICKETS -->
-  <section id="participantsTab" class="tabpage hidden">
+  <!-- 3. PARTICIPANTS & TICKETS (ADMIN ONLY) -->
+  <section id="participantsTab" class="tabpage hidden admin-only">
     <div class="card">
       <h3 style="margin-top:0" id="regTitle">Register Participant / Ticket</h3>
       <form id="participantForm">
@@ -214,6 +234,14 @@
           <button type="button" class="secondary" id="genBulkBtn">+ Generate 10 Sample Tickets</button>
         </div>
       </form>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+      <h4 style="margin:0 0 6px">Bulk Import Tickets via CSV</h4>
+      <p class="muted" style="margin-top:0">Format per line: <code>Ticket,Name,Phone,Country,Status</code> (e.g., <code>TKT-2001,Abebe Bikila,+251911000000,Ethiopia,Eligible</code>)</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" style="max-width:320px">
+        <button type="button" class="secondary" id="importCsvBtn">Import CSV Tickets</button>
+      </div>
       <p class="muted" id="participantMsg"></p>
     </div>
 
@@ -266,7 +294,7 @@
   <section id="rulesTab" class="tabpage hidden">
     <div class="card">
       <h3 style="margin-top:0" id="rulesTitle">Draw Rules & Public Announcement Notice</h3>
-      <p class="muted" id="rulesHint">Customize your official draw terms, prize claim deadlines, and legal compliance notes before going live.</p>
+      <p class="muted" id="rulesHint">Official draw terms, prize claim deadlines, and compliance notice.</p>
       <textarea id="rulesText" rows="8" oninput="saveRules()">1. Only verified and eligible tickets registered before the draw cutoff qualify.
 2. Random selection runs fairly across eligible entries for each prize category (Car, Bajaj, Motorbike, Gold, Laptop, Smartphone, etc.).
 3. Winners must present valid ID and their winning ticket / verification code within the stated claim window.
@@ -275,8 +303,29 @@
   </section>
 </main>
 
+<!-- Admin PIN Unlock Modal -->
+<div id="pinModal" class="modal-backdrop hidden" onclick="if(event.target===this)closePinModal()">
+  <div class="modal-card">
+    <h3 style="margin-top:0">Admin Access PIN</h3>
+    <p class="muted">Enter the Admin PIN to unlock draw controls, prize categories, ticket management, and payout updates (Default PIN: <code>1234</code>).</p>
+    <div style="margin-bottom:10px">
+      <label>Admin PIN</label>
+      <input id="pinInput" type="password" placeholder="Enter PIN">
+    </div>
+    <div style="margin-bottom:12px">
+      <label>Optional: Set New Admin PIN</label>
+      <input id="newPinInput" type="password" placeholder="Leave blank to keep current PIN">
+    </div>
+    <p id="pinError" class="muted" style="color:var(--bad);margin:0 0 10px"></p>
+    <div class="actions" style="justify-content:flex-end">
+      <button type="button" class="secondary" onclick="closePinModal()">Cancel</button>
+      <button type="button" id="confirmPinBtn">Unlock Admin</button>
+    </div>
+  </div>
+</div>
+
 <script>
-const STORAGE_KEY = "global_multi_prize_draw_v1";
+const STORAGE_KEY = "global_multi_prize_draw_v2";
 const DEFAULT_POOLS = [
   { id: "pool_car", name: "1st Prize — Car / መኪና", type: "Car / መኪና", value: 2500000, quota: 1 },
   { id: "pool_bajaj", name: "2nd Prize — Bajaj / ባጃጅ", type: "Bajaj / ባጃጅ", value: 650000, quota: 1 },
@@ -320,6 +369,8 @@ function defaultState() {
   return {
     lang: "am",
     currency: "ETB",
+    role: "admin", // "admin" | "participant"
+    adminPin: "1234",
     pools: DEFAULT_POOLS,
     participants: [],
     winners: [],
@@ -341,6 +392,10 @@ function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+function isAdmin() {
+  return state.role === "admin";
+}
+
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
@@ -360,6 +415,61 @@ function makeVerifyCode(ticket, poolName) {
   const rand = cryptoRandomInt(900000) + 100000;
   const cleanPool = String(poolName || "PRZ").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "PRZ";
   return `${cleanPool}-${rand}-${String(ticket).slice(-4).toUpperCase()}`;
+}
+
+// Role & PIN handling
+function closePinModal() {
+  document.getElementById("pinModal").classList.add("hidden");
+  document.getElementById("pinInput").value = "";
+  document.getElementById("newPinInput").value = "";
+  document.getElementById("pinError").textContent = "";
+}
+
+document.getElementById("roleSwitchBtn").addEventListener("click", () => {
+  if (isAdmin()) {
+    state.role = "participant";
+    saveState();
+    applyRoleUI();
+  } else {
+    document.getElementById("pinModal").classList.remove("hidden");
+    document.getElementById("pinInput").focus();
+  }
+});
+
+document.getElementById("confirmPinBtn").addEventListener("click", () => {
+  const entered = document.getElementById("pinInput").value.trim();
+  const newPin = document.getElementById("newPinInput").value.trim();
+  if (entered !== (state.adminPin || "1234")) {
+    document.getElementById("pinError").textContent = "Incorrect PIN.";
+    return;
+  }
+  if (newPin.length >= 4) {
+    state.adminPin = newPin;
+  }
+  state.role = "admin";
+  saveState();
+  closePinModal();
+  applyRoleUI();
+});
+
+function applyRoleUI() {
+  const admin = isAdmin();
+  document.getElementById("roleBadge").textContent = admin ? "Role: Admin" : "Role: Participant";
+  document.getElementById("roleBadge").className = admin ? "pill gold" : "pill info";
+  document.getElementById("roleSwitchBtn").textContent = admin ? "Switch to Participant View" : "Unlock Admin Mode";
+
+  document.querySelectorAll(".admin-only").forEach(el => {
+    el.classList.toggle("hidden", !admin);
+  });
+
+  document.getElementById("rulesText").readOnly = !admin;
+
+  // Ensure active tab is visible for current role
+  const activeTab = document.querySelector(".tab.active");
+  if (!admin && activeTab && activeTab.classList.contains("admin-only")) {
+    document.querySelector('.tab[data-tab="drawTab"]').click();
+  }
+  renderWinners();
 }
 
 // Tabs
@@ -404,9 +514,54 @@ currencySelect.addEventListener("change", () => {
   renderAll();
 });
 
-// Pools
+// Ticket & Verification Lookup (works for both Admin and Participant)
+document.getElementById("lookupBtn").addEventListener("click", () => {
+  const q = document.getElementById("lookupInput").value.trim().toLowerCase();
+  const out = document.getElementById("lookupResult");
+  if (!q) {
+    out.innerHTML = `<span class="muted">Enter a ticket number or verification code to search.</span>`;
+    return;
+  }
+
+  const winMatch = state.winners.find(w =>
+    w.ticket.toLowerCase() === q || w.code.toLowerCase() === q
+  );
+  if (winMatch) {
+    out.innerHTML = `<div class="item-box" style="border-color:#f59e0b;background:#fffbeb;margin:0">
+      <div>
+        <span class="pill gold">WINNER VERIFIED</span>
+        <b>Ticket ${esc(winMatch.ticket)}</b> — ${esc(winMatch.winnerName)} (${esc(winMatch.poolName)})
+        <div class="muted">Code: <code>${esc(winMatch.code)}</code> · Payout: <b>${esc(winMatch.payoutStatus)}</b></div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  const tktMatch = state.participants.find(p => p.ticket.toLowerCase() === q);
+  if (tktMatch) {
+    const poolName = state.pools.find(p => p.id === tktMatch.poolId)?.name || "All Pools";
+    out.innerHTML = `<div class="item-box" style="margin:0">
+      <div>
+        <span class="pill ${tktMatch.status === "Eligible" ? "ok" : "bad"}">${esc(tktMatch.status)}</span>
+        <b>Ticket ${esc(tktMatch.ticket)}</b> — ${esc(tktMatch.name)}
+        <div class="muted">Prize Pool: ${esc(poolName)} · Not yet drawn as a winner</div>
+      </div>
+    </div>`;
+    return;
+  }
+
+  out.innerHTML = `<span class="pill bad">Not Found</span> <span class="muted">No ticket or verification code matched "${esc(q)}".</span>`;
+});
+
+document.getElementById("clearLookupBtn").addEventListener("click", () => {
+  document.getElementById("lookupInput").value = "";
+  document.getElementById("lookupResult").innerHTML = "";
+});
+
+// Pools (Admin)
 document.getElementById("poolForm").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (!isAdmin()) return alert("Admin access required.");
   const name = document.getElementById("poolName").value.trim();
   const type = document.getElementById("poolType").value;
   const value = Number(document.getElementById("poolValue").value || 0);
@@ -424,70 +579,117 @@ document.getElementById("poolForm").addEventListener("submit", (e) => {
 });
 
 function deletePool(id) {
+  if (!isAdmin()) return alert("Admin access required.");
   if (state.pools.length <= 1) return alert("At least one prize category must remain.");
   state.pools = state.pools.filter(p => p.id !== id);
   saveState();
   renderAll();
 }
 
-// Participants
+// Participants & CSV Import (Admin)
+function registerSingleTicket({ name, ticket, phone, country, poolId, status }) {
+  const cleanTicket = String(ticket || "").trim();
+  const cleanName = String(name || "").trim();
+  if (!cleanTicket || !cleanName) return { ok: false, reason: "Missing name or ticket" };
+  if (state.participants.some(p => p.ticket.toLowerCase() === cleanTicket.toLowerCase())) {
+    return { ok: false, reason: `Duplicate: ${cleanTicket}` };
+  }
+  state.participants.push({
+    id: "tkt_" + Date.now() + "_" + cryptoRandomInt(99999),
+    name: cleanName,
+    ticket: cleanTicket,
+    phone: String(phone || "").trim(),
+    country: String(country || "").trim(),
+    poolId: poolId || state.pools[0]?.id || "pool_car",
+    status: ["Eligible", "Pending Payment", "Disqualified"].includes(status) ? status : "Eligible"
+  });
+  return { ok: true };
+}
+
 document.getElementById("participantForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  const name = document.getElementById("pName").value.trim();
-  const ticket = document.getElementById("pTicket").value.trim();
-  const phone = document.getElementById("pPhone").value.trim();
-  const country = document.getElementById("pCountry").value.trim();
+  if (!isAdmin()) return alert("Admin access required.");
   const poolId = document.getElementById("pPool").value;
-  const status = document.getElementById("pEligible").value;
+  const res = registerSingleTicket({
+    name: document.getElementById("pName").value,
+    ticket: document.getElementById("pTicket").value,
+    phone: document.getElementById("pPhone").value,
+    country: document.getElementById("pCountry").value,
+    poolId,
+    status: document.getElementById("pEligible").value
+  });
   const msgEl = document.getElementById("participantMsg");
-
-  if (state.participants.some(p => p.ticket.toLowerCase() === ticket.toLowerCase())) {
+  if (!res.ok) {
     msgEl.style.color = "var(--bad)";
-    msgEl.textContent = `Duplicate ticket number rejected: ${ticket}`;
+    msgEl.textContent = res.reason;
     return;
   }
-
-  state.participants.push({
-    id: "tkt_" + Date.now() + "_" + cryptoRandomInt(9999),
-    name, ticket, phone, country, poolId, status
-  });
   saveState();
   e.target.reset();
   document.getElementById("pPool").value = poolId;
   msgEl.style.color = "var(--ok)";
-  msgEl.textContent = `Ticket ${ticket} registered.`;
+  msgEl.textContent = "Ticket added successfully.";
+  renderAll();
+});
+
+document.getElementById("importCsvBtn").addEventListener("click", async () => {
+  if (!isAdmin()) return alert("Admin access required.");
+  const file = document.getElementById("csvFileInput").files?.[0];
+  const msgEl = document.getElementById("participantMsg");
+  if (!file) {
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = "Choose a CSV file first.";
+    return;
+  }
+  const text = await file.text();
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const poolId = document.getElementById("pPool").value || state.pools[0]?.id;
+  let added = 0;
+  let skipped = 0;
+
+  lines.forEach((line, idx) => {
+    const cols = line.split(",").map(c => c.trim().replace(/^"|"$/g, ""));
+    if (idx === 0 && cols[0]?.toLowerCase() === "ticket") return; // skip header row
+    const [ticket, name, phone, country, status] = cols;
+    const res = registerSingleTicket({ ticket, name, phone, country, poolId, status });
+    if (res.ok) added++;
+    else skipped++;
+  });
+
+  saveState();
+  msgEl.style.color = "var(--ok)";
+  msgEl.textContent = `CSV Import complete: ${added} added, ${skipped} skipped (duplicates or incomplete rows).`;
   renderAll();
 });
 
 document.getElementById("genBulkBtn").addEventListener("click", () => {
+  if (!isAdmin()) return alert("Admin access required.");
   const poolId = document.getElementById("pPool").value || state.pools[0]?.id || "pool_car";
   const baseNum = 1000 + state.participants.length + 1;
   for (let i = 0; i < 10; i++) {
-    const tkt = `TKT-${baseNum + i}`;
-    if (!state.participants.some(p => p.ticket === tkt)) {
-      state.participants.push({
-        id: "tkt_" + Date.now() + "_" + i + "_" + cryptoRandomInt(999),
-        name: `Participant ${baseNum + i}`,
-        ticket: tkt,
-        phone: `+251-911-00${10 + i}`,
-        country: "Ethiopia",
-        poolId,
-        status: "Eligible"
-      });
-    }
+    registerSingleTicket({
+      name: `Participant ${baseNum + i}`,
+      ticket: `TKT-${baseNum + i}`,
+      phone: `+251-911-00${10 + i}`,
+      country: "Ethiopia",
+      poolId,
+      status: "Eligible"
+    });
   }
   saveState();
   renderAll();
 });
 
 function removeParticipant(id) {
+  if (!isAdmin()) return alert("Admin access required.");
   state.participants = state.participants.filter(p => p.id !== id);
   saveState();
   renderAll();
 }
 
-// Draw Engine
+// Draw Engine (Admin)
 document.getElementById("runDrawBtn").addEventListener("click", () => {
+  if (!isAdmin()) return alert("Admin access required to run draws.");
   const poolId = document.getElementById("drawPoolSelect").value;
   const pool = state.pools.find(p => p.id === poolId);
   if (!pool) return alert("Select a prize category first.");
@@ -555,6 +757,7 @@ document.getElementById("clearStageBtn").addEventListener("click", () => {
 });
 
 function togglePayoutStatus(winnerId) {
+  if (!isAdmin()) return alert("Only Admin can update payout status.");
   const w = state.winners.find(item => item.id === winnerId);
   if (!w) return;
   w.payoutStatus = w.payoutStatus === "Pending Claim" ? "Claimed / Delivered" : "Pending Claim";
@@ -563,6 +766,7 @@ function togglePayoutStatus(winnerId) {
 }
 
 function saveRules() {
+  if (!isAdmin()) return;
   state.rules = document.getElementById("rulesText").value;
   saveState();
 }
@@ -623,17 +827,18 @@ function renderParticipants() {
 }
 
 function renderWinners() {
+  const admin = isAdmin();
   document.getElementById("winnersBody").innerHTML = state.winners.map(w => `
     <tr>
       <td>${esc(w.drawnAt)}</td>
       <td><b>${esc(w.poolName)}</b></td>
       <td><span class="pill gold">${esc(w.ticket)}</span></td>
-      <td><b>${esc(w.winnerName)}</b><br><span class="muted">${esc(w.phone)} · ${esc(w.country)}</span></td>
+      <td><b>${esc(w.winnerName)}</b>${admin ? `<br><span class="muted">${esc(w.phone)} · ${esc(w.country)}</span>` : ""}</td>
       <td><code>${esc(w.code)}</code></td>
       <td>
-        <button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="togglePayoutStatus('${esc(w.id)}')">
-          ${esc(w.payoutStatus)}
-        </button>
+        ${admin
+          ? `<button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="togglePayoutStatus('${esc(w.id)}')">${esc(w.payoutStatus)}</button>`
+          : `<span class="pill ${w.payoutStatus === "Claimed / Delivered" ? "ok" : "info"}">${esc(w.payoutStatus)}</span>`}
       </td>
     </tr>
   `).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">No winners drawn yet.</td></tr>`;
@@ -653,6 +858,7 @@ function renderAll() {
   renderPools();
   renderParticipants();
   renderWinners();
+  applyRoleUI();
 }
 
 // Exports
@@ -675,6 +881,7 @@ document.getElementById("exportCsvBtn").addEventListener("click", () => {
 });
 
 document.getElementById("exportJsonBtn").addEventListener("click", () => {
+  if (!isAdmin()) return alert("Admin access required for full JSON backup.");
   downloadFile(JSON.stringify(state, null, 2), "multi_prize_draw_backup.json", "application/json");
 });
 
