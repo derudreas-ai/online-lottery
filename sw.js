@@ -1,4 +1,4 @@
-const CACHE_NAME = "abayneh-multi-prize-draw-v3";
+const CACHE_NAME = "abayneh-multi-prize-draw-v4";
 const ASSETS = [
   "./",
   "./index.html",
