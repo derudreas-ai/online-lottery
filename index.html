@@ -21,7 +21,8 @@
     .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     button,select,input,textarea{font:inherit}
     button{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer;transition:.15s}
-    button:hover{filter:brightness(1.06)}
+    button:hover:not(:disabled){filter:brightness(1.06)}
+    button:disabled{opacity:.5;cursor:not-allowed}
     button.secondary{background:#e2e8f0;color:var(--ink)}
     button.gold{background:var(--gold);color:#fff}
     button.danger{background:var(--bad-bg);color:var(--bad);border:1px solid #fecaca}
@@ -49,6 +50,13 @@
     .pill.gold{background:var(--gold-soft);color:#92400e}
     .muted{color:var(--muted);font-size:12.5px}
     .section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+    .countdown-banner{background:linear-gradient(120deg,#7c2d12,#b45309,#d97706);color:#fff;border-radius:14px;padding:16px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid #fde68a}
+    .countdown-clock{font-size:30px;font-weight:900;letter-spacing:2px;background:rgba(15,23,42,.35);padding:6px 14px;border-radius:10px;color:#fef08a}
+    .ticket-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:12px}
+    .tkt-tile{border:1px solid #cbd5e1;background:#f8fafc;color:var(--ink);border-radius:10px;padding:10px 6px;text-align:center;font-weight:800;font-size:13px;cursor:pointer;transition:.12s}
+    .tkt-tile:hover:not(:disabled){border-color:var(--brand);background:#eff6ff}
+    .tkt-tile.selected{background:var(--brand);color:#fff;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(29,78,216,.2)}
+    .tkt-tile.claimed{background:#f1f5f9;color:#94a3b8;border-color:#e2e8f0;cursor:not-allowed;text-decoration:line-through}
     .winner-stage{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:22px;border:2px solid var(--gold);text-align:center}
     .winner-ticket{font-size:32px;font-weight:900;letter-spacing:1px;color:#fde68a;margin:8px 0}
     .winner-meta{font-size:14px;opacity:.92}
@@ -95,11 +103,21 @@
 </header>
 
 <main>
+  <!-- 5-Minute Pre-Draw Countdown Banner -->
+  <section id="countdownBanner" class="countdown-banner hidden">
+    <div>
+      <span class="pill gold" id="countdownBadge">ALL TICKETS CLAIMED — 5-MINUTE LIVE DRAW NOTICE</span>
+      <h3 style="margin:6px 0 2px" id="countdownPoolTitle">Live Draw Starting Soon</h3>
+      <div class="muted" style="color:#fef3c7" id="countdownSub">Participants are notified 5 minutes before the draw runs automatically.</div>
+    </div>
+    <div class="countdown-clock" id="countdownClock">05:00</div>
+  </section>
+
   <section class="card">
     <div class="section-title">
       <div>
         <h2 style="margin:0" id="overviewTitle">Draw & Prize Overview</h2>
-        <span class="muted" id="overviewSub">Manage prize categories, participant tickets, live draws, and audit logs.</span>
+        <span class="muted" id="overviewSub">Pick available ticket numbers, track live countdowns, and view verified winners.</span>
       </div>
       <div class="actions no-print">
         <button type="button" class="secondary" id="exportCsvBtn">Export Winners CSV</button>
@@ -110,10 +128,51 @@
 
     <div class="grid">
       <div class="kpi"><span id="kpiPoolsLbl">Prize Categories</span><b id="kpiPools">0</b><small id="kpiPoolsSub">Active prize pools</small></div>
-      <div class="kpi"><span id="kpiTicketsLbl">Registered Tickets</span><b id="kpiTickets">0</b><small id="kpiTicketsSub">Total participants</small></div>
+      <div class="kpi"><span id="kpiTicketsLbl">Available Tickets</span><b id="kpiTickets">0</b><small id="kpiTicketsSub">Open numbers to pick</small></div>
       <div class="kpi"><span id="kpiWinnersLbl">Drawn Winners</span><b id="kpiWinners">0</b><small id="kpiWinnersSub">Verified draw results</small></div>
       <div class="kpi"><span id="kpiPrizeValLbl">Total Prize Value</span><b id="kpiPrizeVal">0</b><small id="kpiPrizeValSub">Across configured prizes</small></div>
     </div>
+  </section>
+
+  <!-- Participant Ticket Picker -->
+  <section class="card no-print" id="pickTicketSection">
+    <div class="section-title">
+      <div>
+        <h3 style="margin:0" id="pickTitle">Pick Your Available Ticket Number</h3>
+        <span class="muted" id="pickSub">Select a prize category, choose an available number, and submit your details. Once all numbers in a pool are taken, a 5-minute countdown starts before the live draw.</span>
+      </div>
+      <div style="min-width:230px">
+        <label id="pickPoolLbl">Prize Category</label>
+        <select id="pickPoolSelect" onchange="renderTicketPicker()"></select>
+      </div>
+    </div>
+
+    <div class="formgrid">
+      <div>
+        <label id="pickNameLbl">Full Name *</label>
+        <input id="claimName" placeholder="Your full name">
+      </div>
+      <div>
+        <label id="pickPhoneLbl">Phone / Contact *</label>
+        <input id="claimPhone" placeholder="+251... / contact">
+      </div>
+      <div>
+        <label id="pickCountryLbl">Country / Region</label>
+        <input id="claimCountry" placeholder="e.g. Dire Dawa, Ethiopia">
+      </div>
+      <div>
+        <label id="pickSelectedLbl">Selected Ticket Number</label>
+        <input id="claimSelectedTicket" readonly placeholder="Click an available number below">
+      </div>
+    </div>
+
+    <div class="actions" style="margin-bottom:8px">
+      <button type="button" class="gold" id="claimTicketBtn">Confirm & Claim Ticket</button>
+      <span class="muted" id="pickAvailabilitySummary"></span>
+    </div>
+    <p class="muted" id="claimMsg" style="margin:4px 0 8px"></p>
+
+    <div id="ticketPickerGrid" class="ticket-grid"></div>
   </section>
 
   <!-- Participant Quick Ticket / Verification Lookup -->
@@ -121,7 +180,7 @@
     <div class="section-title" style="margin-bottom:8px">
       <div>
         <h3 style="margin:0" id="lookupTitle">Ticket & Winner Verification Lookup</h3>
-        <span class="muted" id="lookupSub">Enter a ticket number (e.g. TKT-1001) or verification code to check eligibility or winning status.</span>
+        <span class="muted" id="lookupSub">Enter a ticket number (e.g. TKT-001) or verification code to check claim or winning status.</span>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -135,7 +194,7 @@
   <nav class="tabs no-print">
     <button type="button" class="tab active" data-tab="drawTab" id="navDraw">Live Draw</button>
     <button type="button" class="tab admin-only" data-tab="poolsTab" id="navPools">Prize Categories</button>
-    <button type="button" class="tab admin-only" data-tab="participantsTab" id="navParticipants">Participants & Tickets</button>
+    <button type="button" class="tab admin-only" data-tab="participantsTab" id="navParticipants">Tickets & Inventory</button>
     <button type="button" class="tab" data-tab="winnersTab" id="navWinners">Winners & Audit</button>
     <button type="button" class="tab" data-tab="rulesTab" id="navRules">Rules & Notice</button>
   </nav>
@@ -144,7 +203,7 @@
   <section id="drawTab" class="tabpage">
     <div class="grid2">
       <div class="card admin-only">
-        <h3 style="margin-top:0" id="drawCtrlTitle">Select Prize & Run Draw</h3>
+        <h3 style="margin-top:0" id="drawCtrlTitle">Select Prize & Run / Schedule Draw</h3>
         <div class="formgrid">
           <div>
             <label id="drawPoolLbl">Prize Category</label>
@@ -163,6 +222,7 @@
         </div>
         <div class="actions">
           <button type="button" class="gold" id="runDrawBtn" style="padding:11px 18px;font-size:15px">Draw Winner(s)</button>
+          <button type="button" class="secondary" id="start5MinBtn">Start 5-Min Notice</button>
           <button type="button" class="secondary" id="clearStageBtn">Clear Stage</button>
         </div>
         <p class="muted" id="eligibleCountHint" style="margin-top:10px"></p>
@@ -209,59 +269,51 @@
     </div>
   </section>
 
-  <!-- 3. PARTICIPANTS & TICKETS (ADMIN ONLY) -->
+  <!-- 3. TICKETS & INVENTORY (ADMIN ONLY) -->
   <section id="participantsTab" class="tabpage hidden admin-only">
     <div class="card">
-      <h3 style="margin-top:0" id="regTitle">Register Participant / Ticket</h3>
-      <form id="participantForm">
+      <h3 style="margin-top:0" id="genTitle">Generate Pickable Ticket Numbers for Participants</h3>
+      <form id="generateTicketsForm">
         <div class="formgrid">
-          <div><label id="pNameLbl">Full Name *</label><input id="pName" required placeholder="Participant name"></div>
-          <div><label id="pTicketLbl">Ticket / Entry Number *</label><input id="pTicket" required placeholder="e.g. TKT-1001"></div>
-          <div><label id="pPhoneLbl">Phone / Contact</label><input id="pPhone" placeholder="+251... / email"></div>
-          <div><label id="pCountryLbl">Country / Region</label><input id="pCountry" placeholder="e.g. Ethiopia, UAE, Kenya"></div>
           <div>
-            <label id="pPoolLbl">Assigned Prize Category</label>
-            <select id="pPool"></select>
+            <label id="genPoolLbl">Prize Category</label>
+            <select id="genPool"></select>
           </div>
           <div>
-            <label id="pStatusLbl">Eligibility</label>
-            <select id="pEligible">
-              <option value="Eligible">Eligible</option>
-              <option value="Pending Payment">Pending Payment</option>
-              <option value="Disqualified">Disqualified</option>
-            </select>
+            <label id="genPrefixLbl">Ticket Prefix</label>
+            <input id="genPrefix" value="TKT-" placeholder="e.g. TKT-">
+          </div>
+          <div>
+            <label id="genStartLbl">Start Number</label>
+            <input id="genStart" type="number" min="1" value="1">
+          </div>
+          <div>
+            <label id="genCountLbl">How Many Tickets to Generate</label>
+            <input id="genCount" type="number" min="1" max="500" value="20">
           </div>
         </div>
         <div class="actions">
-          <button type="submit" id="addParticipantBtn">Add Ticket</button>
-          <button type="button" class="secondary" id="genBulkBtn">+ Generate 10 Sample Tickets</button>
+          <button type="submit" id="genTicketsBtn">Generate Available Tickets</button>
+          <button type="button" class="secondary" id="clearPoolTicketsBtn">Clear Selected Pool Tickets</button>
         </div>
       </form>
-
-      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
-      <h4 style="margin:0 0 6px">Bulk Import Tickets via CSV</h4>
-      <p class="muted" style="margin-top:0">Format per line: <code>Ticket,Name,Phone,Country,Status</code> (e.g., <code>TKT-2001,Abebe Bikila,+251911000000,Ethiopia,Eligible</code>)</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <input type="file" id="csvFileInput" accept=".csv,text/csv" style="max-width:320px">
-        <button type="button" class="secondary" id="importCsvBtn">Import CSV Tickets</button>
-      </div>
       <p class="muted" id="participantMsg"></p>
     </div>
 
     <div class="card">
       <div class="section-title">
-        <h3 style="margin:0" id="pListTitle">Registered Tickets</h3>
-        <input id="pSearch" placeholder="Search ticket, name, phone, country..." oninput="renderParticipants()" style="max-width:280px">
+        <h3 style="margin:0" id="pListTitle">Ticket Inventory & Claim Log</h3>
+        <input id="pSearch" placeholder="Search ticket, claimant name, phone..." oninput="renderParticipants()" style="max-width:280px">
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>Ticket</th>
-              <th>Participant</th>
+              <th>Status</th>
+              <th>Claimed By</th>
               <th>Contact & Region</th>
               <th>Prize Pool</th>
-              <th>Status</th>
               <th>Action</th>
             </tr>
           </thead>
@@ -377,11 +429,12 @@ import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, updateDoc,
-  onSnapshot, getDoc
+  onSnapshot, getDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const STORAGE_KEY = "abayneh_multi_prize_draw_fb_v2";
+const STORAGE_KEY = "abayneh_multi_prize_draw_fb_v3";
 const FB_CONFIG_KEY = "abayneh_firebase_config_v2";
+const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
@@ -408,7 +461,7 @@ const I18N = {
     overviewTitle: "የእጣ እና የሽልማት አጠቃላይ እይታ",
     navDraw: "ቀጥታ እጣ ማውጫ",
     navPools: "የእጣ ምድቦች",
-    navParticipants: "ተሳታፊዎች እና ትኬቶች",
+    navParticipants: "ትኬቶች እና ክምችት",
     navWinners: "አሸናፊዎች እና ሪፖርት",
     navRules: "ደንብ እና ማስታወሻ",
     runDrawBtn: "እጣ አውጣ (Draw)",
@@ -420,7 +473,7 @@ const I18N = {
     overviewTitle: "Draw & Prize Overview",
     navDraw: "Live Draw",
     navPools: "Prize Categories",
-    navParticipants: "Participants & Tickets",
+    navParticipants: "Tickets & Inventory",
     navWinners: "Winners & Audit",
     navRules: "Rules & Notice",
     runDrawBtn: "Draw Winner(s)",
@@ -435,7 +488,8 @@ let isFirebaseConnected = false;
 let isFirebaseAdmin = false;
 let localAdminUnlocked = false;
 let unsubscribers = [];
-let ticketUnsub = null;
+let selectedTicketId = null;
+let autoDrawTriggeredForStartMs = null;
 let deferredPrompt = null;
 
 function defaultState() {
@@ -446,6 +500,12 @@ function defaultState() {
     pools: DEFAULT_POOLS,
     participants: [],
     winners: [],
+    drawConfig: {
+      drawStatus: "idle",
+      activePoolId: "pool_car",
+      drawStartAtMs: null,
+      countdownTriggeredByTicket: false
+    },
     rules: document.getElementById("rulesText")?.value || "",
     rulesAm: document.getElementById("rulesTextAm")?.value || ""
   };
@@ -455,7 +515,12 @@ function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
-    return { ...defaultState(), ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw);
+    return {
+      ...defaultState(),
+      ...parsed,
+      drawConfig: { ...defaultState().drawConfig, ...(parsed.drawConfig || {}) }
+    };
   } catch {
     return defaultState();
   }
@@ -510,10 +575,6 @@ function parseFirebaseConfig(rawText) {
 function cleanupListeners() {
   unsubscribers.forEach(fn => { try { fn(); } catch {} });
   unsubscribers = [];
-  if (ticketUnsub) {
-    try { ticketUnsub(); } catch {}
-    ticketUnsub = null;
-  }
 }
 
 function syncLatestWinnerToStage() {
@@ -525,24 +586,6 @@ function syncLatestWinnerToStage() {
     `${latest.winnerName || "Winner"}${latest.country && latest.country !== "—" ? " (" + latest.country + ")" : ""}`;
   document.getElementById("stageVerifyCode").textContent =
     `Verification Code: ${latest.code || "—"} • ${latest.drawnAt || ""}`;
-}
-
-function attachAdminTicketListener() {
-  if (!db) return;
-  if (ticketUnsub) {
-    try { ticketUnsub(); } catch {}
-    ticketUnsub = null;
-  }
-  if (!isFirebaseAdmin) {
-    state.participants = [];
-    renderAll();
-    return;
-  }
-  ticketUnsub = onSnapshot(collection(db, "tickets"), (snap) => {
-    state.participants = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    saveState();
-    renderAll();
-  }, (err) => console.warn("Tickets listener:", err.message));
 }
 
 async function initFirebaseFromStorage() {
@@ -567,7 +610,6 @@ async function initFirebaseFromStorage() {
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
         isFirebaseAdmin = false;
-        attachAdminTicketListener();
         renderAll();
         return;
       }
@@ -577,7 +619,6 @@ async function initFirebaseFromStorage() {
       } catch {
         isFirebaseAdmin = false;
       }
-      attachAdminTicketListener();
       renderAll();
     });
 
@@ -589,6 +630,14 @@ async function initFirebaseFromStorage() {
         renderAll();
       }
     }, (err) => console.warn("Pools listener:", err.message)));
+
+    unsubscribers.push(onSnapshot(collection(db, "tickets"), (snap) => {
+      const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      items.sort((a, b) => Number(a.seq ?? 0) - Number(b.seq ?? 0) || String(a.ticket).localeCompare(String(b.ticket)));
+      state.participants = items;
+      saveState();
+      renderAll();
+    }, (err) => console.warn("Tickets listener:", err.message)));
 
     unsubscribers.push(onSnapshot(collection(db, "winners"), (snap) => {
       const wins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -602,6 +651,12 @@ async function initFirebaseFromStorage() {
     unsubscribers.push(onSnapshot(doc(db, "settings", "drawConfig"), (snap) => {
       if (snap.exists()) {
         const data = snap.data();
+        state.drawConfig = {
+          drawStatus: data.drawStatus || "idle",
+          activePoolId: data.activePoolId || state.pools[0]?.id || "pool_car",
+          drawStartAtMs: data.drawStartAtMs || null,
+          countdownTriggeredByTicket: Boolean(data.countdownTriggeredByTicket)
+        };
         if (typeof data.rules === "string") {
           state.rules = data.rules;
           document.getElementById("rulesText").value = data.rules;
@@ -775,36 +830,266 @@ function applyLanguage() {
   document.getElementById("installBtn").textContent = t.installBtn;
 }
 
-async function persistSettings() {
+async function persistDrawConfig(partial = {}) {
+  state.drawConfig = { ...state.drawConfig, ...partial };
   saveState();
-  if (isFirebaseConnected && db && isAdmin()) {
-    await setDoc(doc(db, "settings", "drawConfig"), {
-      lang: state.lang,
-      currency: state.currency,
-      rules: state.rules,
-      rulesAm: state.rulesAm
-    }, { merge: true });
+  if (isFirebaseConnected && db) {
+    try {
+      await setDoc(doc(db, "settings", "drawConfig"), {
+        lang: state.lang,
+        currency: state.currency,
+        rules: state.rules,
+        rulesAm: state.rulesAm,
+        drawStatus: state.drawConfig.drawStatus,
+        activePoolId: state.drawConfig.activePoolId,
+        drawStartAtMs: state.drawConfig.drawStartAtMs,
+        countdownTriggeredByTicket: Boolean(state.drawConfig.countdownTriggeredByTicket)
+      }, { merge: true });
+    } catch (err) {
+      console.warn("drawConfig update:", err.message);
+    }
   }
 }
 
 langSelect.addEventListener("change", () => {
   state.lang = langSelect.value;
   applyLanguage();
-  persistSettings();
+  persistDrawConfig();
 });
 
 currencySelect.addEventListener("change", () => {
   state.currency = currencySelect.value;
   renderAll();
-  persistSettings();
+  persistDrawConfig();
 });
 
 window.saveRules = function () {
   if (!isAdmin()) return;
   state.rules = document.getElementById("rulesText").value;
   state.rulesAm = document.getElementById("rulesTextAm").value;
-  persistSettings();
+  persistDrawConfig();
 };
+
+async function startFiveMinuteCountdown(poolId, triggeredByTicket = false) {
+  const drawStartAtMs = Date.now() + FIVE_MINUTES_MS;
+  await persistDrawConfig({
+    drawStatus: "countdown",
+    activePoolId: poolId,
+    drawStartAtMs,
+    countdownTriggeredByTicket: triggeredByTicket
+  });
+  updateCountdownUI();
+}
+
+function formatRemainingMs(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+  const secs = String(totalSec % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+async function executeDrawForPool(poolId, count = 1, excludeWon = true) {
+  const pool = state.pools.find(p => p.id === poolId) || state.pools[0];
+  if (!pool) return null;
+
+  const wonTickets = new Set(state.winners.map(w => w.ticket));
+  const candidates = state.participants.filter(p => {
+    if (p.status !== "Claimed" && p.status !== "Eligible") return false;
+    const poolMatch = !p.poolId || p.poolId === pool.id;
+    if (!poolMatch) return false;
+    if (excludeWon && wonTickets.has(p.ticket)) return false;
+    return true;
+  });
+
+  if (!candidates.length) return null;
+
+  const poolCopy = [...candidates];
+  const picks = [];
+  const actualCount = Math.min(Math.max(1, count), poolCopy.length);
+
+  for (let i = 0; i < actualCount; i++) {
+    const idx = cryptoRandomInt(poolCopy.length);
+    picks.push(poolCopy[idx]);
+    poolCopy.splice(idx, 1);
+  }
+
+  const nowMs = Date.now();
+  const nowStr = new Date(nowMs).toLocaleString();
+  const createdWinners = [];
+
+  for (const win of picks) {
+    const winDoc = {
+      id: "win_" + nowMs + "_" + cryptoRandomInt(99999),
+      drawnAt: nowStr,
+      drawnAtMs: nowMs,
+      poolId: pool.id,
+      poolName: pool.name,
+      ticket: win.ticket,
+      winnerName: win.name,
+      phone: win.phone || "—",
+      country: win.country || "—",
+      code: makeVerifyCode(win.ticket, pool.name),
+      payoutStatus: "Pending Claim"
+    };
+    state.winners.unshift(winDoc);
+    createdWinners.push(winDoc);
+    if (isFirebaseConnected && db) {
+      await setDoc(doc(db, "winners", winDoc.id), winDoc);
+    }
+  }
+
+  await persistDrawConfig({
+    drawStatus: "completed",
+    activePoolId: pool.id,
+    drawStartAtMs: null,
+    countdownTriggeredByTicket: false
+  });
+
+  const first = picks[0];
+  document.getElementById("stagePrizeBadge").textContent = pool.name;
+  document.getElementById("stageTicket").textContent = picks.length > 1
+    ? picks.map(x => x.ticket).join(" • ")
+    : first.ticket;
+  document.getElementById("stageWinnerName").textContent = picks.length > 1
+    ? `${picks.length} winners drawn: ${picks.map(x => x.name).join(", ")}`
+    : `${first.name}${first.country ? " (" + first.country + ")" : ""}`;
+  document.getElementById("stageVerifyCode").textContent = `Verification Code: ${createdWinners[0].code} • ${nowStr}`;
+  renderAll();
+  return createdWinners;
+}
+
+function updateCountdownUI() {
+  const banner = document.getElementById("countdownBanner");
+  const cfg = state.drawConfig || {};
+  if (cfg.drawStatus !== "countdown" || !cfg.drawStartAtMs) {
+    banner.classList.add("hidden");
+    return;
+  }
+
+  banner.classList.remove("hidden");
+  const pool = state.pools.find(p => p.id === cfg.activePoolId);
+  const remaining = cfg.drawStartAtMs - Date.now();
+
+  document.getElementById("countdownBadge").textContent = cfg.countdownTriggeredByTicket
+    ? "ALL TICKETS CLAIMED — 5-MINUTE LIVE DRAW COUNTDOWN"
+    : "LIVE DRAW SCHEDULED — 5-MINUTE NOTICE";
+  document.getElementById("countdownPoolTitle").textContent =
+    `${pool ? pool.name : "Prize Pool"} — Live Draw Countdown`;
+  document.getElementById("countdownClock").textContent = formatRemainingMs(remaining);
+
+  if (remaining <= 0) {
+    document.getElementById("countdownClock").textContent = "00:00";
+    if (isAdmin() && autoDrawTriggeredForStartMs !== cfg.drawStartAtMs) {
+      autoDrawTriggeredForStartMs = cfg.drawStartAtMs;
+      const quota = Math.max(1, Number(pool?.quota || 1));
+      executeDrawForPool(cfg.activePoolId, quota, true);
+    } else if (!isAdmin()) {
+      document.getElementById("countdownSub").textContent =
+        "Countdown complete! Awaiting live draw execution from Admin.";
+    }
+  } else {
+    document.getElementById("countdownSub").textContent =
+      "All numbers in this pool have been claimed. The live draw starts automatically when the timer reaches 00:00.";
+  }
+}
+
+setInterval(updateCountdownUI, 1000);
+
+window.selectTicketTile = function (ticketId) {
+  const tkt = state.participants.find(p => p.id === ticketId);
+  if (!tkt || tkt.status !== "Available") return;
+  selectedTicketId = ticketId;
+  document.getElementById("claimSelectedTicket").value = tkt.ticket;
+  renderTicketPicker();
+};
+
+document.getElementById("claimTicketBtn").addEventListener("click", async () => {
+  const name = document.getElementById("claimName").value.trim();
+  const phone = document.getElementById("claimPhone").value.trim();
+  const country = document.getElementById("claimCountry").value.trim();
+  const msgEl = document.getElementById("claimMsg");
+
+  if (!selectedTicketId) {
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = "Please click an available ticket number first.";
+    return;
+  }
+  if (!name || !phone) {
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = "Please enter your Full Name and Phone / Contact.";
+    return;
+  }
+
+  const nowMs = Date.now();
+  const poolId = document.getElementById("pickPoolSelect").value;
+
+  try {
+    let claimedTicketObj = null;
+    let remainingAvailableInPool = 0;
+
+    if (isFirebaseConnected && db) {
+      const tktRef = doc(db, "tickets", selectedTicketId);
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(tktRef);
+        if (!snap.exists()) throw new Error("Ticket no longer exists.");
+        const data = snap.data();
+        if (data.status !== "Available") throw new Error("This ticket was just claimed by someone else.");
+
+        const updatedData = {
+          ...data,
+          status: "Claimed",
+          name,
+          phone,
+          country,
+          claimedByName: name,
+          claimedByPhone: phone,
+          claimedAtMs: nowMs
+        };
+        tx.set(tktRef, updatedData);
+        claimedTicketObj = { id: snap.id, ...updatedData };
+      });
+
+      const currentInPool = state.participants.map(p =>
+        p.id === selectedTicketId ? claimedTicketObj : p
+      ).filter(p => p.poolId === poolId);
+      remainingAvailableInPool = currentInPool.filter(p => p.status === "Available").length;
+    } else {
+      const idx = state.participants.findIndex(p => p.id === selectedTicketId);
+      if (idx < 0 || state.participants[idx].status !== "Available") {
+        throw new Error("Ticket is no longer available.");
+      }
+      state.participants[idx] = {
+        ...state.participants[idx],
+        status: "Claimed",
+        name,
+        phone,
+        country,
+        claimedByName: name,
+        claimedByPhone: phone,
+        claimedAtMs: nowMs
+      };
+      claimedTicketObj = state.participants[idx];
+      saveState();
+      remainingAvailableInPool = state.participants
+        .filter(p => p.poolId === poolId && p.status === "Available").length;
+    }
+
+    selectedTicketId = null;
+    document.getElementById("claimSelectedTicket").value = "";
+    msgEl.style.color = "var(--ok)";
+    msgEl.textContent = `Ticket ${claimedTicketObj.ticket} claimed for ${name}!`;
+
+    if (remainingAvailableInPool === 0) {
+      await startFiveMinuteCountdown(poolId, true);
+      msgEl.textContent += " All numbers in this pool are now taken — 5-minute live draw countdown started!";
+    }
+
+    renderAll();
+  } catch (err) {
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = err.message || "Could not claim ticket.";
+  }
+});
 
 document.getElementById("lookupBtn").addEventListener("click", () => {
   const q = document.getElementById("lookupInput").value.trim().toLowerCase();
@@ -831,17 +1116,18 @@ document.getElementById("lookupBtn").addEventListener("click", () => {
   const tktMatch = state.participants.find(p => String(p.ticket || "").toLowerCase() === q);
   if (tktMatch) {
     const poolName = state.pools.find(p => p.id === tktMatch.poolId)?.name || "All Pools";
+    const isAvail = tktMatch.status === "Available";
     out.innerHTML = `<div class="item-box" style="margin:0">
       <div>
-        <span class="pill ${tktMatch.status === "Eligible" ? "ok" : "bad"}">${esc(tktMatch.status)}</span>
-        <b>Ticket ${esc(tktMatch.ticket)}</b> — ${esc(tktMatch.name)}
-        <div class="muted">Prize Pool: ${esc(poolName)} · Not yet drawn as a winner</div>
+        <span class="pill ${isAvail ? "ok" : "info"}">${esc(tktMatch.status)}</span>
+        <b>Ticket ${esc(tktMatch.ticket)}</b>${!isAvail && tktMatch.name ? ` — Claimed by ${esc(tktMatch.name)}` : ""}
+        <div class="muted">Prize Pool: ${esc(poolName)}</div>
       </div>
     </div>`;
     return;
   }
 
-  out.innerHTML = `<span class="pill info">Not in Drawn Winners</span> <span class="muted">No drawn winner matched "${esc(q)}".</span>`;
+  out.innerHTML = `<span class="pill info">Not Found</span> <span class="muted">No ticket or winner matched "${esc(q)}".</span>`;
 });
 
 document.getElementById("clearLookupBtn").addEventListener("click", () => {
@@ -883,110 +1169,64 @@ window.deletePool = async function (id) {
   renderAll();
 };
 
-async function saveTicketRecord(record) {
-  const idx = state.participants.findIndex(p => p.id === record.id);
-  if (idx >= 0) state.participants[idx] = record;
-  else state.participants.push(record);
-  saveState();
-  if (isFirebaseConnected && db) {
-    await setDoc(doc(db, "tickets", record.id), record);
-  }
-}
-
-function buildTicketRecord({ name, ticket, phone, country, poolId, status }) {
-  const cleanTicket = String(ticket || "").trim();
-  const cleanName = String(name || "").trim();
-  if (!cleanTicket || !cleanName) return { ok: false, reason: "Missing name or ticket" };
-  if (state.participants.some(p => String(p.ticket).toLowerCase() === cleanTicket.toLowerCase())) {
-    return { ok: false, reason: `Duplicate: ${cleanTicket}` };
-  }
-  return {
-    ok: true,
-    record: {
-      id: "tkt_" + Date.now() + "_" + cryptoRandomInt(99999),
-      name: cleanName,
-      ticket: cleanTicket,
-      phone: String(phone || "").trim(),
-      country: String(country || "").trim(),
-      poolId: poolId || state.pools[0]?.id || "pool_car",
-      status: ["Eligible", "Pending Payment", "Disqualified"].includes(status) ? status : "Eligible"
-    }
-  };
-}
-
-document.getElementById("participantForm").addEventListener("submit", async (e) => {
+document.getElementById("generateTicketsForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!isAdmin()) return alert("Admin access required.");
-  const poolId = document.getElementById("pPool").value;
-  const res = buildTicketRecord({
-    name: document.getElementById("pName").value,
-    ticket: document.getElementById("pTicket").value,
-    phone: document.getElementById("pPhone").value,
-    country: document.getElementById("pCountry").value,
-    poolId,
-    status: document.getElementById("pEligible").value
-  });
+  const poolId = document.getElementById("genPool").value || state.pools[0]?.id;
+  const prefix = (document.getElementById("genPrefix").value || "TKT-").trim();
+  const startNum = Math.max(1, Number(document.getElementById("genStart").value || 1));
+  const count = Math.min(500, Math.max(1, Number(document.getElementById("genCount").value || 20)));
   const msgEl = document.getElementById("participantMsg");
-  if (!res.ok) {
-    msgEl.style.color = "var(--bad)";
-    msgEl.textContent = res.reason;
-    return;
-  }
-  await saveTicketRecord(res.record);
-  e.target.reset();
-  document.getElementById("pPool").value = poolId;
-  msgEl.style.color = "var(--ok)";
-  msgEl.textContent = "Ticket added successfully.";
-  renderAll();
-});
 
-document.getElementById("importCsvBtn").addEventListener("click", async () => {
-  if (!isAdmin()) return alert("Admin access required.");
-  const file = document.getElementById("csvFileInput").files?.[0];
-  const msgEl = document.getElementById("participantMsg");
-  if (!file) {
-    msgEl.style.color = "var(--bad)";
-    msgEl.textContent = "Choose a CSV file first.";
-    return;
-  }
-  const text = await file.text();
-  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const poolId = document.getElementById("pPool").value || state.pools[0]?.id;
-  let added = 0;
-  let skipped = 0;
+  const existingTickets = new Set(state.participants.map(p => String(p.ticket).toLowerCase()));
+  let created = 0;
 
-  for (let idx = 0; idx < lines.length; idx++) {
-    const cols = lines[idx].split(",").map(c => c.trim().replace(/^"|"$/g, ""));
-    if (idx === 0 && cols[0]?.toLowerCase() === "ticket") continue;
-    const [ticket, name, phone, country, status] = cols;
-    const res = buildTicketRecord({ ticket, name, phone, country, poolId, status });
-    if (res.ok) {
-      await saveTicketRecord(res.record);
-      added++;
-    } else {
-      skipped++;
-    }
-  }
+  for (let i = 0; i < count; i++) {
+    const num = startNum + i;
+    const padded = String(num).padStart(3, "0");
+    const ticketCode = `${prefix}${padded}`;
+    if (existingTickets.has(ticketCode.toLowerCase())) continue;
 
-  msgEl.style.color = "var(--ok)";
-  msgEl.textContent = `CSV Import complete: ${added} added, ${skipped} skipped.`;
-  renderAll();
-});
-
-document.getElementById("genBulkBtn").addEventListener("click", async () => {
-  if (!isAdmin()) return alert("Admin access required.");
-  const poolId = document.getElementById("pPool").value || state.pools[0]?.id || "pool_car";
-  const baseNum = 1000 + state.participants.length + 1;
-  for (let i = 0; i < 10; i++) {
-    const res = buildTicketRecord({
-      name: `Participant ${baseNum + i}`,
-      ticket: `TKT-${baseNum + i}`,
-      phone: `+251-911-00${10 + i}`,
-      country: "Ethiopia",
+    const docId = `tkt_${poolId}_${num}_${cryptoRandomInt(9999)}`;
+    const record = {
+      id: docId,
+      seq: num,
+      ticket: ticketCode,
+      name: "",
+      phone: "",
+      country: "",
       poolId,
-      status: "Eligible"
-    });
-    if (res.ok) await saveTicketRecord(res.record);
+      status: "Available",
+      claimedAtMs: null
+    };
+    state.participants.push(record);
+    existingTickets.add(ticketCode.toLowerCase());
+    if (isFirebaseConnected && db) {
+      await setDoc(doc(db, "tickets", docId), record);
+    }
+    created++;
+  }
+
+  state.participants.sort((a, b) => Number(a.seq ?? 0) - Number(b.seq ?? 0));
+  saveState();
+  msgEl.style.color = "var(--ok)";
+  msgEl.textContent = `Generated ${created} available ticket(s) for participants.`;
+  renderAll();
+});
+
+document.getElementById("clearPoolTicketsBtn").addEventListener("click", async () => {
+  if (!isAdmin()) return alert("Admin access required.");
+  const poolId = document.getElementById("genPool").value;
+  const toRemove = state.participants.filter(p => p.poolId === poolId);
+  if (!toRemove.length) return;
+  if (!confirm(`Delete ${toRemove.length} ticket(s) in this pool?`)) return;
+
+  state.participants = state.participants.filter(p => p.poolId !== poolId);
+  saveState();
+  if (isFirebaseConnected && db) {
+    for (const item of toRemove) {
+      await deleteDoc(doc(db, "tickets", item.id));
+    }
   }
   renderAll();
 });
@@ -1004,78 +1244,28 @@ window.removeParticipant = async function (id) {
 document.getElementById("runDrawBtn").addEventListener("click", async () => {
   if (!isAdmin()) return alert("Admin access required to run draws.");
   const poolId = document.getElementById("drawPoolSelect").value;
-  const pool = state.pools.find(p => p.id === poolId);
-  if (!pool) return alert("Select a prize category first.");
-
   const count = Math.max(1, Number(document.getElementById("drawCountInput").value || 1));
   const excludeWon = document.getElementById("excludePreviousWinners").checked;
-  const wonTickets = new Set(state.winners.map(w => w.ticket));
-
-  const candidates = state.participants.filter(p => {
-    if (p.status !== "Eligible") return false;
-    const poolMatch = !p.poolId || p.poolId === pool.id;
-    if (!poolMatch) return false;
-    if (excludeWon && wonTickets.has(p.ticket)) return false;
-    return true;
-  });
-
-  if (!candidates.length) {
-    return alert("No eligible tickets available for this prize draw.");
+  const res = await executeDrawForPool(poolId, count, excludeWon);
+  if (!res || !res.length) {
+    alert("No claimed/eligible tickets available for this prize draw.");
   }
-
-  const poolCopy = [...candidates];
-  const picks = [];
-  const actualCount = Math.min(count, poolCopy.length);
-
-  for (let i = 0; i < actualCount; i++) {
-    const idx = cryptoRandomInt(poolCopy.length);
-    picks.push(poolCopy[idx]);
-    poolCopy.splice(idx, 1);
-  }
-
-  const nowMs = Date.now();
-  const nowStr = new Date(nowMs).toLocaleString();
-  const createdWinners = [];
-
-  for (const win of picks) {
-    const winDoc = {
-      id: "win_" + nowMs + "_" + cryptoRandomInt(99999),
-      drawnAt: nowStr,
-      drawnAtMs: nowMs,
-      poolId: pool.id,
-      poolName: pool.name,
-      ticket: win.ticket,
-      winnerName: win.name,
-      phone: win.phone || "—",
-      country: win.country || "—",
-      code: makeVerifyCode(win.ticket, pool.name),
-      payoutStatus: "Pending Claim"
-    };
-    state.winners.unshift(winDoc);
-    createdWinners.push(winDoc);
-    if (isFirebaseConnected && db) {
-      await setDoc(doc(db, "winners", winDoc.id), winDoc);
-    }
-  }
-
-  saveState();
-  const first = picks[0];
-  document.getElementById("stagePrizeBadge").textContent = pool.name;
-  document.getElementById("stageTicket").textContent = picks.length > 1
-    ? picks.map(x => x.ticket).join(" • ")
-    : first.ticket;
-  document.getElementById("stageWinnerName").textContent = picks.length > 1
-    ? `${picks.length} winners drawn: ${picks.map(x => x.name).join(", ")}`
-    : `${first.name}${first.country ? " (" + first.country + ")" : ""}`;
-  document.getElementById("stageVerifyCode").textContent = `Verification Code: ${createdWinners[0].code} • ${nowStr}`;
-  renderAll();
 });
 
-document.getElementById("clearStageBtn").addEventListener("click", () => {
+document.getElementById("start5MinBtn").addEventListener("click", async () => {
+  if (!isAdmin()) return alert("Admin access required.");
+  const poolId = document.getElementById("drawPoolSelect").value;
+  await startFiveMinuteCountdown(poolId, false);
+});
+
+document.getElementById("clearStageBtn").addEventListener("click", async () => {
   document.getElementById("stagePrizeBadge").textContent = "PRIZE STAGE";
   document.getElementById("stageTicket").textContent = "— — —";
   document.getElementById("stageWinnerName").textContent = "Ready for next draw";
   document.getElementById("stageVerifyCode").textContent = "Verification Code: —";
+  if (isAdmin()) {
+    await persistDrawConfig({ drawStatus: "idle", drawStartAtMs: null, countdownTriggeredByTicket: false });
+  }
 });
 
 window.togglePayoutStatus = async function (winnerId) {
@@ -1111,10 +1301,33 @@ window.openVoucherModal = function (winnerId) {
   document.getElementById("voucherModal").classList.remove("hidden");
 };
 
+window.renderTicketPicker = function () {
+  const poolId = document.getElementById("pickPoolSelect").value || state.pools[0]?.id;
+  const poolTickets = state.participants.filter(p => p.poolId === poolId);
+  const availCount = poolTickets.filter(p => p.status === "Available").length;
+
+  document.getElementById("pickAvailabilitySummary").textContent =
+    `${availCount} of ${poolTickets.length} ticket(s) available in this pool`;
+
+  if (!poolTickets.length) {
+    document.getElementById("ticketPickerGrid").innerHTML =
+      `<div class="muted">No ticket numbers generated for this prize pool yet.</div>`;
+    return;
+  }
+
+  document.getElementById("ticketPickerGrid").innerHTML = poolTickets.map(t => {
+    const isAvail = t.status === "Available";
+    const isSelected = isAvail && t.id === selectedTicketId;
+    const cls = ["tkt-tile", isSelected ? "selected" : "", !isAvail ? "claimed" : ""].filter(Boolean).join(" ");
+    return `<button type="button" class="${cls}" ${isAvail ? `onclick="selectTicketTile('${esc(t.id)}')"` : "disabled"} title="${isAvail ? "Available to pick" : "Already claimed"}">${esc(t.ticket)}</button>`;
+  }).join("");
+};
+
 function renderPools() {
-  const poolSelects = ["drawPoolSelect", "pPool"];
+  const poolSelects = ["drawPoolSelect", "genPool", "pickPoolSelect"];
   poolSelects.forEach(id => {
     const sel = document.getElementById(id);
+    if (!sel) return;
     const prev = sel.value;
     sel.innerHTML = state.pools.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
     if (state.pools.some(p => p.id === prev)) sel.value = prev;
@@ -1134,12 +1347,14 @@ function renderPools() {
   const excludeWon = document.getElementById("excludePreviousWinners").checked;
   const wonTickets = new Set(state.winners.map(w => w.ticket));
   const eligible = state.participants.filter(p =>
-    p.status === "Eligible" &&
+    (p.status === "Claimed" || p.status === "Eligible") &&
     (!p.poolId || p.poolId === selectedPoolId) &&
     (!excludeWon || !wonTickets.has(p.ticket))
   );
   document.getElementById("eligibleCountHint").textContent =
-    `Eligible tickets for selected prize: ${eligible.length}`;
+    `Claimed/eligible tickets in selected pool: ${eligible.length}`;
+
+  renderTicketPicker();
 }
 
 window.renderDrawStage = function () {
@@ -1151,19 +1366,22 @@ window.renderParticipants = function () {
   const poolMap = Object.fromEntries(state.pools.map(p => [p.id, p.name]));
   const rows = state.participants.filter(p => {
     if (!q) return true;
-    return [p.ticket, p.name, p.phone, p.country, poolMap[p.poolId] || ""].join(" ").toLowerCase().includes(q);
+    return [p.ticket, p.name, p.phone, p.country, p.status, poolMap[p.poolId] || ""].join(" ").toLowerCase().includes(q);
   });
 
-  document.getElementById("participantsBody").innerHTML = rows.map(p => `
-    <tr>
-      <td><b>${esc(p.ticket)}</b></td>
-      <td>${esc(p.name)}</td>
-      <td>${esc(p.phone || "—")}<br><span class="muted">${esc(p.country || "—")}</span></td>
-      <td>${esc(poolMap[p.poolId] || "All Pools")}</td>
-      <td><span class="pill ${p.status === "Eligible" ? "ok" : "bad"}">${esc(p.status)}</span></td>
-      <td><button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removeParticipant('${esc(p.id)}')">Delete</button></td>
-    </tr>
-  `).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">No tickets registered yet.</td></tr>`;
+  document.getElementById("participantsBody").innerHTML = rows.map(p => {
+    const isAvail = p.status === "Available";
+    return `
+      <tr>
+        <td><b>${esc(p.ticket)}</b></td>
+        <td><span class="pill ${isAvail ? "info" : "ok"}">${esc(p.status)}</span></td>
+        <td>${esc(p.name || "—")}</td>
+        <td>${esc(p.phone || "—")}<br><span class="muted">${esc(p.country || "—")}</span></td>
+        <td>${esc(poolMap[p.poolId] || "All Pools")}</td>
+        <td><button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removeParticipant('${esc(p.id)}')">Delete</button></td>
+      </tr>
+    `;
+  }).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">No tickets generated yet.</td></tr>`;
 };
 
 function renderWinners() {
@@ -1187,8 +1405,9 @@ function renderWinners() {
 
 function renderKpis() {
   const totalPrizeVal = state.pools.reduce((sum, p) => sum + Number(p.value || 0) * Number(p.quota || 1), 0);
+  const availableCount = state.participants.filter(p => p.status === "Available").length;
   document.getElementById("kpiPools").textContent = state.pools.length;
-  document.getElementById("kpiTickets").textContent = state.participants.length;
+  document.getElementById("kpiTickets").textContent = availableCount;
   document.getElementById("kpiWinners").textContent = state.winners.length;
   document.getElementById("kpiPrizeVal").textContent = fmtMoney(totalPrizeVal);
 }
@@ -1199,6 +1418,7 @@ function renderAll() {
   renderPools();
   renderParticipants();
   renderWinners();
+  updateCountdownUI();
   applyRoleUI();
 }
 
