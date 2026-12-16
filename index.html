@@ -432,9 +432,17 @@ import {
   onSnapshot, getDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const STORAGE_KEY = "abayneh_multi_prize_draw_fb_v3";
+const STORAGE_KEY = "abayneh_multi_prize_draw_fb_v4";
 const FB_CONFIG_KEY = "abayneh_firebase_config_v2";
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
+
+const ADMIN_ROLES = [
+  "admin",
+  "General Manager",
+  "Branch Manager",
+  "Credit Manager",
+  "Senior Loan Officer"
+];
 
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
@@ -615,7 +623,8 @@ async function initFirebaseFromStorage() {
       }
       try {
         const userSnap = await getDoc(doc(db, "users", user.uid));
-        isFirebaseAdmin = userSnap.exists() && userSnap.data()?.role === "admin";
+        const userRole = userSnap.exists() ? String(userSnap.data()?.role || "").trim() : "";
+        isFirebaseAdmin = ADMIN_ROLES.includes(userRole);
       } catch {
         isFirebaseAdmin = false;
       }
@@ -657,11 +666,11 @@ async function initFirebaseFromStorage() {
           drawStartAtMs: data.drawStartAtMs || null,
           countdownTriggeredByTicket: Boolean(data.countdownTriggeredByTicket)
         };
-        if (typeof data.rules === "string") {
+        if (typeof data.rules === "string" && data.rules.trim()) {
           state.rules = data.rules;
           document.getElementById("rulesText").value = data.rules;
         }
-        if (typeof data.rulesAm === "string") {
+        if (typeof data.rulesAm === "string" && data.rulesAm.trim()) {
           state.rulesAm = data.rulesAm;
           document.getElementById("rulesTextAm").value = data.rulesAm;
         }
