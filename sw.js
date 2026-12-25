@@ -1,4 +1,4 @@
-const CACHE_NAME = "abayneh-multi-prize-draw-v4";
+const CACHE_NAME = "ds-multi-prize-draw-v5";
 const ASSETS = [
   "./",
   "./index.html",
@@ -28,7 +28,6 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
 
-  // Always let Firestore / Google APIs / external requests go straight to the network
   if (
     url.origin !== self.location.origin ||
     url.hostname.includes("firestore.googleapis.com") ||
@@ -38,7 +37,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for HTML/navigation so updates appear quickly, with cache fallback
   if (event.request.mode === "navigate" || event.request.destination === "document") {
     event.respondWith(
       fetch(event.request)
@@ -52,7 +50,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Cache-first for static app shell assets
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
