@@ -10,71 +10,83 @@
   <title>DS Multi-Prize Draw Hub | DS የብዙ እጣ ማውጫ</title>
   <style>
     :root{
-      --bg:#f4f6fb;--card:#ffffff;--ink:#0f172a;--muted:#5b657a;--line:#e2e8f0;
+      --bg:#f4f7fc;--card:#ffffff;--ink:#0f172a;--muted:#5b657a;--line:#e2e8f0;
       --brand:#1d4ed8;--brand2:#0f172a;--gold:#d97706;--gold-soft:#fef3c7;
       --ok:#15803d;--ok-bg:#dcfce7;--bad:#b91c1c;--bad-bg:#fee2e2;
-      --info:#0369a1;--info-bg:#e0f2fe;
+      --info:#0369a1;--info-bg:#e0f2fe;--rose:#e11d48;
     }
     *{box-sizing:border-box}
-    body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-    header{background:linear-gradient(120deg,#0f172a,#1e3a8a 60%,#1d4ed8);color:#fff;padding:16px 20px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    body{margin:0;font:14px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at top,#eef4ff 0%,var(--bg) 45%);color:var(--ink)}
+    header{background:linear-gradient(120deg,#0f172a,#1e3a8a 58%,#1d4ed8);color:#fff;padding:16px 22px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 8px 28px rgba(15,23,42,.14)}
+    .brand-lockup{display:flex;align-items:center;gap:12px}
+    .brand-badge{width:44px;height:44px;border-radius:12px;border:2px solid #fde68a;overflow:hidden;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+    .brand-badge img{width:100%;height:100%;display:block;object-fit:cover}
     header h1{margin:0;font-size:18px;letter-spacing:.2px}
-    header small{display:block;opacity:.88;font-size:12px}
+    header small{display:block;opacity:.9;font-size:12px}
     .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     button,select,input,textarea{font:inherit}
-    button{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer;transition:.15s}
-    button:hover:not(:disabled){filter:brightness(1.06)}
-    button:disabled{opacity:.5;cursor:not-allowed}
+    button{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;transition:.16s}
+    button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+    button:disabled{opacity:.5;cursor:not-allowed;transform:none}
     button.secondary{background:#e2e8f0;color:var(--ink)}
-    button.gold{background:var(--gold);color:#fff}
+    button.gold{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;box-shadow:0 6px 16px rgba(217,119,6,.25)}
     button.danger{background:var(--bad-bg);color:var(--bad);border:1px solid #fecaca}
     button.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.28)}
-    main{max-width:1240px;margin:18px auto;padding:0 14px 60px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 6px 22px rgba(15,23,42,.05);margin-bottom:14px}
+    button.tiktok{background:linear-gradient(135deg,#111827,#1f2937);color:#fff;border:1.5px solid #2dd4bf;box-shadow:0 8px 20px rgba(15,23,42,.22)}
+    button.tiktok:hover:not(:disabled){border-color:#fb7185}
+    main{max-width:1240px;margin:18px auto;padding:0 14px 64px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 26px rgba(15,23,42,.05);margin-bottom:14px}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
     .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
     .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
-    .kpi{background:#f8fafc;border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:12px;padding:14px}
+    .kpi{background:linear-gradient(180deg,#ffffff,#f8fafc);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:13px;padding:14px}
     .kpi span{display:block;font-size:12px;color:var(--muted);font-weight:700}
     .kpi b{display:block;font-size:21px;margin:4px 0;color:var(--brand2)}
     .kpi small{color:var(--muted);font-size:11.5px}
     label{display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#1e293b}
-    input,select,textarea{width:100%;padding:9px 10px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:var(--ink)}
+    input,select,textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:var(--ink)}
     input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(29,78,216,.12)}
     .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
     .tab{background:#fff;color:var(--ink);border:1px solid var(--line)}
     .tab.active{background:var(--brand2);color:#fff;border-color:var(--brand2)}
     .hidden{display:none!important}
-    .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#e2e8f0;color:var(--ink)}
+    .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#e2e8f0;color:var(--ink)}
     .pill.ok{background:var(--ok-bg);color:var(--ok)}
     .pill.bad{background:var(--bad-bg);color:var(--bad)}
     .pill.info{background:var(--info-bg);color:var(--info)}
     .pill.gold{background:var(--gold-soft);color:#92400e}
+    .pill.live{background:#ffe4e6;color:#be123c}
     .muted{color:var(--muted);font-size:12.5px}
     .section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-    .countdown-banner{background:linear-gradient(120deg,#7c2d12,#b45309,#d97706);color:#fff;border-radius:14px;padding:16px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid #fde68a}
-    .countdown-clock{font-size:30px;font-weight:900;letter-spacing:2px;background:rgba(15,23,42,.35);padding:6px 14px;border-radius:10px;color:#fef08a}
+    .countdown-banner{background:linear-gradient(120deg,#7c2d12,#b45309,#d97706);color:#fff;border-radius:16px;padding:16px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid #fde68a}
+    .countdown-clock{font-size:30px;font-weight:900;letter-spacing:2px;background:rgba(15,23,42,.35);padding:6px 14px;border-radius:12px;color:#fef08a}
     .ticket-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:12px}
     .tkt-tile{border:1px solid #cbd5e1;background:#f8fafc;color:var(--ink);border-radius:10px;padding:10px 6px;text-align:center;font-weight:800;font-size:13px;cursor:pointer;transition:.12s}
     .tkt-tile:hover:not(:disabled){border-color:var(--brand);background:#eff6ff}
     .tkt-tile.selected{background:var(--brand);color:#fff;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(29,78,216,.2)}
     .tkt-tile.claimed{background:#f1f5f9;color:#94a3b8;border-color:#e2e8f0;cursor:not-allowed;text-decoration:line-through}
-    .winner-stage{background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border-radius:16px;padding:22px;border:2px solid var(--gold);text-align:center}
+    .winner-stage{background:linear-gradient(145deg,#0f172a,#1e3a8a 65%,#0f172a);color:#fff;border-radius:18px;padding:22px;border:2px solid var(--gold);text-align:center;box-shadow:0 14px 36px rgba(15,23,42,.18)}
     .winner-ticket{font-size:32px;font-weight:900;letter-spacing:1px;color:#fde68a;margin:8px 0}
-    .winner-meta{font-size:14px;opacity:.92}
+    .winner-meta{font-size:14px;opacity:.94}
     .table-wrap{overflow-x:auto}
     table{width:100%;border-collapse:collapse;font-size:13px}
     th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
     th{background:#f8fafc;color:#334155;font-size:11.5px;text-transform:uppercase}
-    .item-box{border:1px solid var(--line);border-radius:11px;padding:11px 13px;background:#fff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .item-box{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);display:grid;place-items:center;padding:16px;z-index:60}
-    .modal-card{background:#fff;border-radius:14px;max-width:480px;width:100%;padding:20px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.25)}
+    .modal-card{background:#fff;border-radius:16px;max-width:480px;width:100%;padding:20px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.25)}
     .cert-box{border:2px double var(--gold);border-radius:12px;padding:18px;background:#fffdf7;margin-top:10px}
     .pay-methods{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
     .pay-btn{background:#f8fafc;color:var(--ink);border:2px solid #cbd5e1;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer}
     .pay-btn.active{background:#eff6ff;border-color:var(--brand);color:var(--brand2)}
     .pay-box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;margin:8px 0 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .pay-acct{font-size:18px;font-weight:900;letter-spacing:.5px;color:var(--brand2)}
+
+    /* Broadcast Card */
+    .live-card-shell{background:linear-gradient(135deg,#fffdf7,#f8fafc);border:1px solid #fde68a}
+    .live-frame-box{min-height:240px;background:radial-gradient(circle at top,#1e3a8a,#0f172a 75%);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#e2e8f0;overflow:hidden;padding:18px;text-align:center;border:1px solid rgba(253,230,138,.35)}
+    .live-dot{width:9px;height:9px;border-radius:50%;background:#f43f5e;box-shadow:0 0 0 5px rgba(244,63,94,.22);animation:pulseLive 1.4s infinite}
+    @keyframes pulseLive{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 
     /* Dramatic Live Draw Arena */
     .draw-mode-toggle{display:flex;gap:8px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}
@@ -95,7 +107,7 @@
 
     /* Full-Screen Congratulations Overlay */
     .congrats-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.82);display:grid;place-items:center;z-index:90;padding:16px;overflow:hidden}
-    .congrats-card{position:relative;background:linear-gradient(145deg,#0f172a,#1e3a8a 65%,#0f172a);border:3px solid #fde047;border-radius:20px;padding:30px 26px;max-width:480px;width:100%;text-align:center;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);animation:popIn .45s cubic-bezier(.16,1,.3,1);z-index:2}
+    .congrats-card{position:relative;background:linear-gradient(145deg,#0f172a,#1e3a8a 65%,#0f172a);border:3px solid #fde047;border-radius:22px;padding:30px 26px;max-width:480px;width:100%;text-align:center;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);animation:popIn .45s cubic-bezier(.16,1,.3,1);z-index:2}
     @keyframes popIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
     .congrats-trophy{font-size:52px;line-height:1;margin-bottom:6px;animation:trophyBounce 1s infinite alternate}
     @keyframes trophyBounce{0%{transform:translateY(0) scale(1)}100%{transform:translateY(-8px) scale(1.08)}}
@@ -112,13 +124,17 @@
 </head>
 <body>
 <header>
-  <div>
-    <h1 id="hdrTitle">DS Multi-Prize Draw Hub</h1>
-    <small id="hdrSub">Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Firebase Cloud & Multi-Currency PWA</small>
+  <div class="brand-lockup">
+    <div class="brand-badge"><img src="./icon.svg" alt="DS Logo"></div>
+    <div>
+      <h1 id="hdrTitle">DS Multi-Prize Draw Hub</h1>
+      <small id="hdrSub">Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Firebase Cloud & Multi-Currency PWA</small>
+    </div>
   </div>
   <div class="actions no-print">
     <span class="pill info" id="syncBadge">Mode: Local</span>
     <span class="pill info" id="roleBadge">Role: Participant</span>
+    <button type="button" class="ghost" id="soundToggleBtn" onclick="toggleDrawSound()">Sound: ON</button>
     <button type="button" class="ghost" id="authBtn">Admin Sign In</button>
     <button type="button" class="ghost admin-only" id="fbConfigBtn">Firebase Config</button>
     <select id="langSelect" style="width:auto;padding:7px 10px">
@@ -155,6 +171,9 @@
         <span class="muted" id="overviewSub">Pick available ticket numbers, pay via Telebirr / eBirr / CBE, track live countdowns, and view verified winners.</span>
       </div>
       <div class="actions no-print">
+        <a id="headerTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+          <button type="button" class="tiktok"><span class="live-dot"></span> TikTok LIVE</button>
+        </a>
         <button type="button" class="secondary" id="exportCsvBtn">Export Winners CSV</button>
         <button type="button" class="secondary admin-only" id="exportJsonBtn">JSON Backup</button>
         <button type="button" class="gold" onclick="window.print()">Print Report</button>
@@ -309,6 +328,53 @@
         <div class="winner-ticket" id="stageTicket">— — —</div>
         <div class="winner-meta" id="stageWinnerName">Latest live draw result appears here automatically</div>
         <div class="muted" style="color:#cbd5e1;margin-top:8px" id="stageVerifyCode">Verification Code: —</div>
+      </div>
+    </div>
+
+    <!-- Live Admin Broadcast & Recorded Announcement -->
+    <div class="card live-card-shell" style="margin-top:14px">
+      <div class="section-title">
+        <div>
+          <span class="pill live"><span class="live-dot"></span> LIVE STUDIO</span>
+          <h3 style="margin:6px 0 0">Admin Live Broadcast & Recorded Announcement</h3>
+          <span class="muted">Join DS on TikTok LIVE, embed a YouTube Live stream, or play a recorded voice/video celebration.</span>
+        </div>
+        <a id="stageTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+          <button type="button" class="tiktok"><span class="live-dot"></span> Go to TikTok LIVE</button>
+        </a>
+      </div>
+
+      <div class="admin-only formgrid" style="margin-bottom:12px">
+        <div>
+          <label>TikTok LIVE Profile / Room Link</label>
+          <input id="tiktokLiveUrlInput" placeholder="https://www.tiktok.com/@username/live">
+        </div>
+        <div>
+          <label>Live Embed URL (YouTube Embed / TikTok Video)</label>
+          <input id="liveStreamUrlInput" placeholder="https://www.youtube.com/embed/VIDEO_ID">
+        </div>
+        <div>
+          <label>Recorded Voice / Video URL (MP3, WAV, MP4)</label>
+          <input id="recordedMediaUrlInput" placeholder="https://.../winner-announcement.mp4">
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+          <button type="button" onclick="saveBroadcastConfig()">Save Broadcast</button>
+          <button type="button" class="secondary" onclick="playRecordedAnnouncement()">Test Sound / Media</button>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div id="liveStreamContainer" class="live-frame-box">
+          <span>No embedded stream active yet.</span>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <b>Recorded Voice / Video Player</b>
+            <button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="playFanfareTone()">Chime Test</button>
+          </div>
+          <video id="recordedAnnouncementVideo" controls playsinline style="width:100%;max-height:220px;border-radius:10px;background:#0f172a"></video>
+          <span class="muted">Winners also trigger a gentle fanfare chime and spoken announcement when Sound is ON.</span>
+        </div>
       </div>
     </div>
   </section>
@@ -511,7 +577,10 @@
     <h2 style="margin:6px 0" id="congratsWinnerName">Winner Name</h2>
     <div style="color:#fde68a;font-weight:700;margin-bottom:8px" id="congratsPrizeName">Prize Category</div>
     <div class="muted" style="color:#cbd5e1;margin-bottom:18px" id="congratsVerifyCode">Verification Code: —</div>
-    <div class="actions" style="justify-content:center">
+    <div class="actions" style="justify-content:center;flex-wrap:wrap">
+      <a id="congratsTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+        <button type="button" class="tiktok"><span class="live-dot"></span> Watch TikTok LIVE</button>
+      </a>
       <button type="button" class="gold" onclick="closeCongratsModal()">Awesome! Close</button>
     </div>
   </div>
@@ -525,9 +594,10 @@ import {
   onSnapshot, getDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const STORAGE_KEY = "ds_multi_prize_draw_fb_v7";
+const STORAGE_KEY = "ds_multi_prize_draw_fb_v8";
 const FB_CONFIG_KEY = "ds_firebase_config_v2";
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
+const DEFAULT_TIKTOK_LIVE_URL = "https://www.tiktok.com/live";
 
 const ADMIN_ROLES = [
   "admin",
@@ -599,6 +669,7 @@ let selectedTicketId = null;
 let selectedPaymentMethod = "Telebirr";
 let drawVisualMode = "bottle";
 let wheelRotationRad = 0;
+let soundEnabled = true;
 let autoDrawTriggeredForStartMs = null;
 let deferredPrompt = null;
 
@@ -614,7 +685,10 @@ function defaultState() {
       drawStatus: "idle",
       activePoolId: "pool_car",
       drawStartAtMs: null,
-      countdownTriggeredByTicket: false
+      countdownTriggeredByTicket: false,
+      tiktokLiveUrl: DEFAULT_TIKTOK_LIVE_URL,
+      liveStreamUrl: "",
+      recordedMediaUrl: ""
     },
     rules: document.getElementById("rulesText")?.value || "",
     rulesAm: document.getElementById("rulesTextAm")?.value || ""
@@ -648,6 +722,11 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function safeExternalUrl(raw, fallback = DEFAULT_TIKTOK_LIVE_URL) {
+  const s = String(raw || "").trim();
+  return /^https:\/\//i.test(s) ? s : fallback;
+}
+
 function fmtMoney(n) {
   const cur = state.currency || "ETB";
   return `${cur} ${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -664,6 +743,127 @@ function makeVerifyCode(ticket, poolName) {
   const cleanPool = String(poolName || "DS").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "DS";
   return `DS-${cleanPool}-${rand}-${String(ticket).slice(-4).toUpperCase()}`;
 }
+
+window.toggleDrawSound = function () {
+  soundEnabled = !soundEnabled;
+  document.getElementById("soundToggleBtn").textContent = soundEnabled ? "Sound: ON" : "Sound: OFF";
+  if (soundEnabled) playFanfareTone();
+};
+
+function playFanfareTone() {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.11);
+      gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + i * 0.11 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.11 + 0.35);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.11);
+      osc.stop(ctx.currentTime + i * 0.11 + 0.36);
+    });
+  } catch {}
+}
+
+function speakWinner(winDoc) {
+  if (!soundEnabled || !("speechSynthesis" in window)) return;
+  try {
+    const utter = new SpeechSynthesisUtterance(
+      `Congratulations to ${winDoc.winnerName || "our winner"}, ticket ${winDoc.ticket}, for ${winDoc.poolName || "the prize"}!`
+    );
+    utter.lang = state.lang === "am" ? "am-ET" : "en-US";
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  } catch {}
+}
+
+function normalizeBroadcastUrl(rawUrl) {
+  const url = String(rawUrl || "").trim();
+  if (!/^https:\/\//i.test(url)) return { kind: "none", url: "" };
+
+  const ytWatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  if (ytWatch) return { kind: "iframe", url: `https://www.youtube.com/embed/${ytWatch[1]}` };
+  if (url.includes("youtube.com/embed/")) return { kind: "iframe", url };
+
+  const ttVideo = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
+  if (ttVideo) return { kind: "iframe", url: `https://www.tiktok.com/player/v1/${ttVideo[1]}` };
+  if (url.includes("tiktok.com/player/v1/")) return { kind: "iframe", url };
+
+  if (url.includes("tiktok.com/") && url.includes("live")) return { kind: "external", url };
+  return { kind: "iframe", url };
+}
+
+function syncTikTokLinks() {
+  const href = safeExternalUrl(state.drawConfig?.tiktokLiveUrl, DEFAULT_TIKTOK_LIVE_URL);
+  ["headerTikTokBtn", "stageTikTokBtn", "congratsTikTokBtn"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.href = href;
+  });
+}
+
+function renderBroadcastConfig() {
+  syncTikTokLinks();
+  const cfg = state.drawConfig || {};
+  const ttInput = document.getElementById("tiktokLiveUrlInput");
+  const streamInput = document.getElementById("liveStreamUrlInput");
+  const mediaInput = document.getElementById("recordedMediaUrlInput");
+  const streamBox = document.getElementById("liveStreamContainer");
+  const videoEl = document.getElementById("recordedAnnouncementVideo");
+
+  if (ttInput && document.activeElement !== ttInput) ttInput.value = cfg.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL;
+  if (streamInput && document.activeElement !== streamInput) streamInput.value = cfg.liveStreamUrl || "";
+  if (mediaInput && document.activeElement !== mediaInput) mediaInput.value = cfg.recordedMediaUrl || "";
+
+  if (streamBox) {
+    const norm = normalizeBroadcastUrl(cfg.liveStreamUrl);
+    if (norm.kind === "iframe") {
+      streamBox.style.padding = "0";
+      streamBox.innerHTML = `<iframe src="${esc(norm.url)}" style="width:100%;height:240px;border:0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+    } else if (norm.kind === "external") {
+      streamBox.style.padding = "18px";
+      streamBox.innerHTML = `
+        <div class="pill live"><span class="live-dot"></span> TikTok LIVE External</div>
+        <div class="muted" style="color:#e2e8f0">TikTok LIVE opens outside embedded frames.</div>
+        <a href="${esc(norm.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+          <button type="button" class="tiktok">Open TikTok LIVE Room</button>
+        </a>`;
+    } else {
+      streamBox.style.padding = "18px";
+      streamBox.innerHTML = `
+        <span>Hosting live on TikTok? Tap <b>Go to TikTok LIVE</b> above or paste a YouTube embed link.</span>`;
+    }
+  }
+
+  if (videoEl) {
+    const nextSrc = /^https:\/\//i.test(cfg.recordedMediaUrl || "") ? cfg.recordedMediaUrl : "";
+    if (videoEl.getAttribute("src") !== nextSrc) {
+      videoEl.src = nextSrc;
+    }
+  }
+}
+
+window.saveBroadcastConfig = async function () {
+  if (!isAdmin()) return alert("Admin access required.");
+  const tiktokLiveUrl = safeExternalUrl(document.getElementById("tiktokLiveUrlInput").value, DEFAULT_TIKTOK_LIVE_URL);
+  const liveStreamUrl = document.getElementById("liveStreamUrlInput").value.trim();
+  const recordedMediaUrl = document.getElementById("recordedMediaUrlInput").value.trim();
+  await persistDrawConfig({ tiktokLiveUrl, liveStreamUrl, recordedMediaUrl });
+  renderBroadcastConfig();
+};
+
+window.playRecordedAnnouncement = function () {
+  const videoEl = document.getElementById("recordedAnnouncementVideo");
+  playFanfareTone();
+  if (videoEl?.src) {
+    videoEl.currentTime = 0;
+    videoEl.play().catch(() => {});
+  }
+};
 
 window.selectPaymentMethod = function (method) {
   if (!PAYMENT_ACCOUNTS[method]) return;
@@ -751,6 +951,7 @@ function playDrawAnimation(candidates, winningTickets, durationMs = 3400) {
     const stageWinner = document.getElementById("stageWinnerName");
     const chamber = document.getElementById("bottleArena");
 
+    playFanfareTone();
     stageWinner.textContent = drawVisualMode === "wheel"
       ? "Spinning the wheel... good luck!"
       : "Shaking the draw bottle... good luck!";
@@ -806,12 +1007,17 @@ function launchConfetti() {
 }
 
 window.showCongratsOverlay = function (winDoc) {
+  syncTikTokLinks();
   document.getElementById("congratsTicket").textContent = winDoc.ticket || "—";
   document.getElementById("congratsWinnerName").textContent = winDoc.winnerName || "Winner";
   document.getElementById("congratsPrizeName").textContent = winDoc.poolName || "Prize Category";
   document.getElementById("congratsVerifyCode").textContent = `Verification Code: ${winDoc.code || "—"}`;
   document.getElementById("congratsModal").classList.remove("hidden");
   launchConfetti();
+  playFanfareTone();
+  speakWinner(winDoc);
+  const videoEl = document.getElementById("recordedAnnouncementVideo");
+  if (videoEl?.src) videoEl.play().catch(() => {});
 };
 
 window.closeCongratsModal = function () {
@@ -920,7 +1126,10 @@ async function initFirebaseFromStorage() {
           drawStatus: data.drawStatus || "idle",
           activePoolId: data.activePoolId || state.pools[0]?.id || "pool_car",
           drawStartAtMs: data.drawStartAtMs || null,
-          countdownTriggeredByTicket: Boolean(data.countdownTriggeredByTicket)
+          countdownTriggeredByTicket: Boolean(data.countdownTriggeredByTicket),
+          tiktokLiveUrl: data.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL,
+          liveStreamUrl: data.liveStreamUrl || "",
+          recordedMediaUrl: data.recordedMediaUrl || ""
         };
         if (typeof data.rules === "string" && data.rules.trim()) {
           state.rules = data.rules;
@@ -1108,7 +1317,10 @@ async function persistDrawConfig(partial = {}) {
         drawStatus: state.drawConfig.drawStatus,
         activePoolId: state.drawConfig.activePoolId,
         drawStartAtMs: state.drawConfig.drawStartAtMs,
-        countdownTriggeredByTicket: Boolean(state.drawConfig.countdownTriggeredByTicket)
+        countdownTriggeredByTicket: Boolean(state.drawConfig.countdownTriggeredByTicket),
+        tiktokLiveUrl: state.drawConfig.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL,
+        liveStreamUrl: state.drawConfig.liveStreamUrl || "",
+        recordedMediaUrl: state.drawConfig.recordedMediaUrl || ""
       }, { merge: true });
     } catch (err) {
       console.warn("drawConfig update:", err.message);
@@ -1729,6 +1941,7 @@ function renderAll() {
   renderPools();
   renderParticipants();
   renderWinners();
+  renderBroadcastConfig();
   updateCountdownUI();
   applyRoleUI();
 }
