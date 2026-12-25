@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0f172a">
   <link rel="manifest" href="./manifest.json">
-  <title>Abayneh Multi-Prize Draw Hub | አባይነህ የብዙ እጣ ማውጫ</title>
+  <title>DS Multi-Prize Draw Hub | DS የብዙ እጣ ማውጫ</title>
   <style>
     :root{
       --bg:#f4f6fb;--card:#ffffff;--ink:#0f172a;--muted:#5b657a;--line:#e2e8f0;
@@ -68,6 +68,11 @@
     .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);display:grid;place-items:center;padding:16px;z-index:60}
     .modal-card{background:#fff;border-radius:14px;max-width:480px;width:100%;padding:20px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.25)}
     .cert-box{border:2px double var(--gold);border-radius:12px;padding:18px;background:#fffdf7;margin-top:10px}
+    .pay-methods{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+    .pay-btn{background:#f8fafc;color:var(--ink);border:2px solid #cbd5e1;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer}
+    .pay-btn.active{background:#eff6ff;border-color:var(--brand);color:var(--brand2)}
+    .pay-box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;margin:8px 0 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .pay-acct{font-size:18px;font-weight:900;letter-spacing:.5px;color:var(--brand2)}
     @media print{
       .no-print{display:none!important}
       body{background:#fff}
@@ -78,7 +83,7 @@
 <body>
 <header>
   <div>
-    <h1 id="hdrTitle">Abayneh Multi-Prize Draw Hub</h1>
+    <h1 id="hdrTitle">DS Multi-Prize Draw Hub</h1>
     <small id="hdrSub">Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Firebase Cloud & Multi-Currency PWA</small>
   </div>
   <div class="actions no-print">
@@ -117,7 +122,7 @@
     <div class="section-title">
       <div>
         <h2 style="margin:0" id="overviewTitle">Draw & Prize Overview</h2>
-        <span class="muted" id="overviewSub">Pick available ticket numbers, track live countdowns, and view verified winners.</span>
+        <span class="muted" id="overviewSub">Pick available ticket numbers, pay via Telebirr / eBirr / CBE, track live countdowns, and view verified winners.</span>
       </div>
       <div class="actions no-print">
         <button type="button" class="secondary" id="exportCsvBtn">Export Winners CSV</button>
@@ -139,7 +144,7 @@
     <div class="section-title">
       <div>
         <h3 style="margin:0" id="pickTitle">Pick Your Available Ticket Number</h3>
-        <span class="muted" id="pickSub">Select a prize category, choose an available number, and submit your details. Once all numbers in a pool are taken, a 5-minute countdown starts before the live draw.</span>
+        <span class="muted" id="pickSub">Select a prize category, choose an available number, send payment via Telebirr, eBirr, or CBE, and enter your transaction reference number.</span>
       </div>
       <div style="min-width:230px">
         <label id="pickPoolLbl">Prize Category</label>
@@ -163,6 +168,28 @@
       <div>
         <label id="pickSelectedLbl">Selected Ticket Number</label>
         <input id="claimSelectedTicket" readonly placeholder="Click an available number below">
+      </div>
+    </div>
+
+    <!-- Payment Method & Copy Account Box -->
+    <div style="margin:10px 0 12px;padding-top:10px;border-top:1px solid var(--line)">
+      <label style="margin-bottom:6px">Payment Method & Ticket Price: <span class="pill gold" id="pickPriceBadge">ETB 0</span></label>
+      <div class="pay-methods">
+        <button type="button" class="pay-btn active" data-method="Telebirr" onclick="selectPaymentMethod('Telebirr')">Telebirr</button>
+        <button type="button" class="pay-btn" data-method="eBirr" onclick="selectPaymentMethod('eBirr')">eBirr (Coopay-Ebirr)</button>
+        <button type="button" class="pay-btn" data-method="CBE" onclick="selectPaymentMethod('CBE')">CBE</button>
+      </div>
+      <div class="pay-box">
+        <div>
+          <div class="muted" id="payMethodLabel">Send payment via <b>Telebirr</b> to:</div>
+          <div class="pay-acct" id="payAccountNumber">0938666679</div>
+          <div class="muted" id="payAccountName">Account Name: <b>Dereje Solomon</b></div>
+        </div>
+        <button type="button" class="secondary" id="copyPayAcctBtn" onclick="copyPaymentAccount()">Copy Account</button>
+      </div>
+      <div style="max-width:360px">
+        <label id="payRefLbl">Transaction Reference / Receipt Number *</label>
+        <input id="claimPaymentRef" placeholder="e.g. FT24... or Telebirr Ref No.">
       </div>
     </div>
 
@@ -258,6 +285,7 @@
           </div>
           <div><label id="poolValueLbl">Estimated Value</label><input id="poolValue" type="number" min="0" step="0.01" value="0"></div>
           <div><label id="poolQuotaLbl">Planned Winners</label><input id="poolQuota" type="number" min="1" value="1"></div>
+          <div><label id="poolPriceLbl">Ticket Price (ETB) *</label><input id="poolTicketPrice" type="number" min="0" step="1" value="50"></div>
         </div>
         <button type="submit" id="savePoolBtn">Save Prize Category</button>
       </form>
@@ -303,7 +331,7 @@
     <div class="card">
       <div class="section-title">
         <h3 style="margin:0" id="pListTitle">Ticket Inventory & Claim Log</h3>
-        <input id="pSearch" placeholder="Search ticket, claimant name, phone..." oninput="renderParticipants()" style="max-width:280px">
+        <input id="pSearch" placeholder="Search ticket, name, phone, ref..." oninput="renderParticipants()" style="max-width:280px">
       </div>
       <div class="table-wrap">
         <table>
@@ -312,7 +340,7 @@
               <th>Ticket</th>
               <th>Status</th>
               <th>Claimed By</th>
-              <th>Contact & Region</th>
+              <th>Contact & Payment Ref</th>
               <th>Prize Pool</th>
               <th>Action</th>
             </tr>
@@ -354,14 +382,14 @@
       <div class="grid2" style="margin-bottom:12px">
         <div>
           <label id="rulesAmLbl">የእጣ ደንብ እና ይፋዊ ማስታወቂያ (አማርኛ)</label>
-          <textarea id="rulesTextAm" rows="9" onchange="saveRules()">1. ከእጣ መዝጊያ ጊዜ በፊት የተመዘገቡ እና ብቁ (Eligible) የተረጋገጡ ትኬቶች ብቻ በእጣው ይካተታሉ።
+          <textarea id="rulesTextAm" rows="9" onchange="saveRules()">1. ከእጣ መዝጊያ ጊዜ በፊት የተመዘገቡ እና ክፍያቸው የተረጋገጠ ትኬቶች ብቻ በእጣው ይካተታሉ።
 2. ለእያንዳንዱ የሽልማት ምድብ (መኪና፣ ባጃጅ፣ ሞተር፣ ወርቅ፣ ላፕቶፕ፣ ስልክ ወዘተ.) የዘፈቀደ ምርጫ በፍትሃዊነት ይከናወናል።
 3. አሸናፊዎች በተቀመጠው የጊዜ ገደብ ውስጥ ትክክለኛ መታወቂያ እና አሸናፊ ትኬታቸውን / የማረጋገጫ ኮዳቸውን (Verification Code) ይዘው መቅረብ አለባቸው።
 4. አዘጋጆች የሚመለከታቸውን የአገር ውስጥ እና ዓለም አቀፍ የእጣ ደንቦች ማክበር እንዲሁም የተሳታፊዎችን የግል መረጃ ጥበቃ መጠበቅ አለባቸው።</textarea>
         </div>
         <div>
           <label id="rulesEnLbl">Draw Rules & Public Announcement Notice (English)</label>
-          <textarea id="rulesText" rows="9" onchange="saveRules()">1. Only verified and eligible tickets registered before the draw cutoff qualify.
+          <textarea id="rulesText" rows="9" onchange="saveRules()">1. Only verified and paid tickets registered before the draw cutoff qualify.
 2. Random selection runs fairly across eligible entries for each prize category (Car, Bajaj, Motorbike, Gold, Laptop, Smartphone, etc.).
 3. Winners must present valid ID and their winning ticket / verification code within the stated claim window.
 4. Organizers must comply with applicable local/international promotional draw regulations and protect participant contact details.</textarea>
@@ -377,11 +405,11 @@
 <!-- Admin Sign-In Modal -->
 <div id="authModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeAuthModal()">
   <div class="modal-card">
-    <h3 style="margin-top:0">Abayneh Admin Sign In</h3>
+    <h3 style="margin-top:0">DS Admin Sign In</h3>
     <p class="muted">Sign in with your Firebase Admin Email/Password.</p>
     <div style="margin-bottom:10px">
       <label>Admin Email (Firebase)</label>
-      <input id="adminEmailInput" type="email" placeholder="admin@abayneh.com">
+      <input id="adminEmailInput" type="email" placeholder="admin@dsdraw.com">
     </div>
     <div style="margin-bottom:10px">
       <label>Password</label>
@@ -415,7 +443,7 @@
 <!-- Winner Certificate / Claim Voucher Modal -->
 <div id="voucherModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeVoucherModal()">
   <div class="modal-card" style="max-width:540px">
-    <h3 style="margin-top:0">Abayneh Official Winner Voucher</h3>
+    <h3 style="margin-top:0">DS Official Winner Voucher</h3>
     <div id="voucherContent" class="cert-box"></div>
     <div class="actions no-print" style="justify-content:flex-end;margin-top:14px">
       <button type="button" class="secondary" onclick="closeVoucherModal()">Close</button>
@@ -432,8 +460,8 @@ import {
   onSnapshot, getDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const STORAGE_KEY = "abayneh_multi_prize_draw_fb_v4";
-const FB_CONFIG_KEY = "abayneh_firebase_config_v2";
+const STORAGE_KEY = "ds_multi_prize_draw_fb_v5";
+const FB_CONFIG_KEY = "ds_firebase_config_v2";
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 
 const ADMIN_ROLES = [
@@ -443,6 +471,12 @@ const ADMIN_ROLES = [
   "Credit Manager",
   "Senior Loan Officer"
 ];
+
+const PAYMENT_ACCOUNTS = {
+  Telebirr: { label: "Telebirr", number: "0938666679", name: "Dereje Solomon" },
+  eBirr: { label: "eBirr (Coopay-Ebirr)", number: "0938666679", name: "Dereje Solomon" },
+  CBE: { label: "CBE (Commercial Bank of Ethiopia)", number: "1000645425287", name: "Dereje Solomon" }
+};
 
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
@@ -454,17 +488,17 @@ const DEFAULT_FIREBASE_CONFIG = {
 };
 
 const DEFAULT_POOLS = [
-  { id: "pool_car", name: "1st Prize — Car / መኪና", type: "Car / መኪና", value: 2500000, quota: 1 },
-  { id: "pool_bajaj", name: "2nd Prize — Bajaj / ባጃጅ", type: "Bajaj / ባጃጅ", value: 650000, quota: 1 },
-  { id: "pool_moto", name: "3rd Prize — Motorbike / ሞተር", type: "Motorbike / ሞተር", value: 280000, quota: 2 },
-  { id: "pool_gold", name: "Gold Prize / ወርቅ", type: "Gold / ወርቅ", value: 150000, quota: 3 },
-  { id: "pool_laptop", name: "Laptop / ላፕቶፕ", type: "Laptop / ላፕቶፕ", value: 85000, quota: 3 },
-  { id: "pool_phone", name: "Smartphone / ስልክ", type: "Smartphone / ስልክ", value: 35000, quota: 5 }
+  { id: "pool_car", name: "1st Prize — Car / መኪና", type: "Car / መኪና", value: 2500000, quota: 1, ticketPrice: 200 },
+  { id: "pool_bajaj", name: "2nd Prize — Bajaj / ባጃጅ", type: "Bajaj / ባጃጅ", value: 650000, quota: 1, ticketPrice: 100 },
+  { id: "pool_moto", name: "3rd Prize — Motorbike / ሞተር", type: "Motorbike / ሞተር", value: 280000, quota: 2, ticketPrice: 50 },
+  { id: "pool_gold", name: "Gold Prize / ወርቅ", type: "Gold / ወርቅ", value: 150000, quota: 3, ticketPrice: 50 },
+  { id: "pool_laptop", name: "Laptop / ላፕቶፕ", type: "Laptop / ላፕቶፕ", value: 85000, quota: 3, ticketPrice: 30 },
+  { id: "pool_phone", name: "Smartphone / ስልክ", type: "Smartphone / ስልክ", value: 35000, quota: 5, ticketPrice: 20 }
 ];
 
 const I18N = {
   am: {
-    hdrTitle: "አባይነህ የብዙ እጣ ማውጫ (Abayneh Multi-Prize Draw Hub)",
+    hdrTitle: "DS የብዙ እጣ ማውጫ (DS Multi-Prize Draw Hub)",
     hdrSub: "መኪና • ባጃጅ • ሞተር • ወርቅ • ላፕቶፕ • ስልክ — Firebase Cloud & Multi-Currency PWA",
     overviewTitle: "የእጣ እና የሽልማት አጠቃላይ እይታ",
     navDraw: "ቀጥታ እጣ ማውጫ",
@@ -476,7 +510,7 @@ const I18N = {
     installBtn: "አፕ ጫን (Install)"
   },
   en: {
-    hdrTitle: "Abayneh Multi-Prize Draw Hub",
+    hdrTitle: "DS Multi-Prize Draw Hub",
     hdrSub: "Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Firebase Cloud & Multi-Currency PWA",
     overviewTitle: "Draw & Prize Overview",
     navDraw: "Live Draw",
@@ -497,6 +531,7 @@ let isFirebaseAdmin = false;
 let localAdminUnlocked = false;
 let unsubscribers = [];
 let selectedTicketId = null;
+let selectedPaymentMethod = "Telebirr";
 let autoDrawTriggeredForStartMs = null;
 let deferredPrompt = null;
 
@@ -559,9 +594,33 @@ function cryptoRandomInt(maxExclusive) {
 
 function makeVerifyCode(ticket, poolName) {
   const rand = cryptoRandomInt(900000) + 100000;
-  const cleanPool = String(poolName || "ABY").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "ABY";
-  return `ABY-${cleanPool}-${rand}-${String(ticket).slice(-4).toUpperCase()}`;
+  const cleanPool = String(poolName || "DS").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "DS";
+  return `DS-${cleanPool}-${rand}-${String(ticket).slice(-4).toUpperCase()}`;
 }
+
+window.selectPaymentMethod = function (method) {
+  if (!PAYMENT_ACCOUNTS[method]) return;
+  selectedPaymentMethod = method;
+  document.querySelectorAll(".pay-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.method === method);
+  });
+  const acc = PAYMENT_ACCOUNTS[method];
+  document.getElementById("payMethodLabel").innerHTML = `Send payment via <b>${esc(acc.label)}</b> to:`;
+  document.getElementById("payAccountNumber").textContent = acc.number;
+  document.getElementById("payAccountName").innerHTML = `Account Name: <b>${esc(acc.name)}</b>`;
+};
+
+window.copyPaymentAccount = async function () {
+  const num = PAYMENT_ACCOUNTS[selectedPaymentMethod]?.number || "";
+  const btn = document.getElementById("copyPayAcctBtn");
+  try {
+    await navigator.clipboard.writeText(num);
+    btn.textContent = "Copied!";
+  } catch {
+    prompt("Copy account number:", num);
+  }
+  setTimeout(() => { btn.textContent = "Copy Account"; }, 1800);
+};
 
 function parseFirebaseConfig(rawText) {
   if (!rawText) return null;
@@ -1016,6 +1075,7 @@ document.getElementById("claimTicketBtn").addEventListener("click", async () => 
   const name = document.getElementById("claimName").value.trim();
   const phone = document.getElementById("claimPhone").value.trim();
   const country = document.getElementById("claimCountry").value.trim();
+  const paymentRef = document.getElementById("claimPaymentRef").value.trim();
   const msgEl = document.getElementById("claimMsg");
 
   if (!selectedTicketId) {
@@ -1028,9 +1088,15 @@ document.getElementById("claimTicketBtn").addEventListener("click", async () => 
     msgEl.textContent = "Please enter your Full Name and Phone / Contact.";
     return;
   }
+  if (!paymentRef) {
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = "Please enter your Transaction Reference / Receipt Number.";
+    return;
+  }
 
   const nowMs = Date.now();
   const poolId = document.getElementById("pickPoolSelect").value;
+  const ticketPrice = Number(state.pools.find(p => p.id === poolId)?.ticketPrice || 0);
 
   try {
     let claimedTicketObj = null;
@@ -1050,6 +1116,10 @@ document.getElementById("claimTicketBtn").addEventListener("click", async () => 
           name,
           phone,
           country,
+          paymentMethod: selectedPaymentMethod,
+          paymentRef,
+          paymentStatus: "Pending Verification",
+          ticketPrice,
           claimedByName: name,
           claimedByPhone: phone,
           claimedAtMs: nowMs
@@ -1073,6 +1143,10 @@ document.getElementById("claimTicketBtn").addEventListener("click", async () => 
         name,
         phone,
         country,
+        paymentMethod: selectedPaymentMethod,
+        paymentRef,
+        paymentStatus: "Pending Verification",
+        ticketPrice,
         claimedByName: name,
         claimedByPhone: phone,
         claimedAtMs: nowMs
@@ -1085,8 +1159,9 @@ document.getElementById("claimTicketBtn").addEventListener("click", async () => 
 
     selectedTicketId = null;
     document.getElementById("claimSelectedTicket").value = "";
+    document.getElementById("claimPaymentRef").value = "";
     msgEl.style.color = "var(--ok)";
-    msgEl.textContent = `Ticket ${claimedTicketObj.ticket} claimed for ${name}!`;
+    msgEl.textContent = `Ticket ${claimedTicketObj.ticket} claimed for ${name}! Payment ref submitted for verification.`;
 
     if (remainingAvailableInPool === 0) {
       await startFiveMinuteCountdown(poolId, true);
@@ -1130,7 +1205,7 @@ document.getElementById("lookupBtn").addEventListener("click", () => {
       <div>
         <span class="pill ${isAvail ? "ok" : "info"}">${esc(tktMatch.status)}</span>
         <b>Ticket ${esc(tktMatch.ticket)}</b>${!isAvail && tktMatch.name ? ` — Claimed by ${esc(tktMatch.name)}` : ""}
-        <div class="muted">Prize Pool: ${esc(poolName)}</div>
+        <div class="muted">Prize Pool: ${esc(poolName)}${!isAvail && tktMatch.paymentStatus ? ` · Payment: <b>${esc(tktMatch.paymentStatus)}</b>` : ""}</div>
       </div>
     </div>`;
     return;
@@ -1151,11 +1226,12 @@ document.getElementById("poolForm").addEventListener("submit", async (e) => {
   const type = document.getElementById("poolType").value;
   const value = Number(document.getElementById("poolValue").value || 0);
   const quota = Math.max(1, Number(document.getElementById("poolQuota").value || 1));
+  const ticketPrice = Math.max(0, Number(document.getElementById("poolTicketPrice").value || 0));
   if (!name) return;
 
   const newPool = {
     id: "pool_" + Date.now() + "_" + cryptoRandomInt(999),
-    name, type, value, quota
+    name, type, value, quota, ticketPrice
   };
   state.pools.push(newPool);
   saveState();
@@ -1164,6 +1240,7 @@ document.getElementById("poolForm").addEventListener("submit", async (e) => {
   }
   e.target.reset();
   document.getElementById("poolQuota").value = 1;
+  document.getElementById("poolTicketPrice").value = 50;
   renderAll();
 });
 
@@ -1240,6 +1317,19 @@ document.getElementById("clearPoolTicketsBtn").addEventListener("click", async (
   renderAll();
 });
 
+window.toggleTicketPaymentStatus = async function (ticketId) {
+  if (!isAdmin()) return alert("Admin access required.");
+  const tkt = state.participants.find(p => p.id === ticketId);
+  if (!tkt) return;
+  const nextStatus = tkt.paymentStatus === "Verified" ? "Pending Verification" : "Verified";
+  tkt.paymentStatus = nextStatus;
+  saveState();
+  if (isFirebaseConnected && db) {
+    await updateDoc(doc(db, "tickets", ticketId), { paymentStatus: nextStatus });
+  }
+  renderParticipants();
+};
+
 window.removeParticipant = async function (id) {
   if (!isAdmin()) return alert("Admin access required.");
   state.participants = state.participants.filter(p => p.id !== id);
@@ -1295,7 +1385,7 @@ window.openVoucherModal = function (winnerId) {
   const admin = isAdmin();
   document.getElementById("voucherContent").innerHTML = `
     <div style="text-align:center;margin-bottom:10px">
-      <div class="pill gold">ABAYNEH MULTI-PRIZE DRAW HUB</div>
+      <div class="pill gold">DS MULTI-PRIZE DRAW HUB</div>
       <h2 style="margin:8px 0 2px;color:var(--brand2)">Official Winner Claim Voucher</h2>
       <div class="muted">Drawn on ${esc(w.drawnAt)}</div>
     </div>
@@ -1312,6 +1402,12 @@ window.openVoucherModal = function (winnerId) {
 
 window.renderTicketPicker = function () {
   const poolId = document.getElementById("pickPoolSelect").value || state.pools[0]?.id;
+  const activePool = state.pools.find(p => p.id === poolId);
+  const priceBadge = document.getElementById("pickPriceBadge");
+  if (priceBadge) {
+    priceBadge.textContent = fmtMoney(activePool?.ticketPrice ?? 0);
+  }
+
   const poolTickets = state.participants.filter(p => p.poolId === poolId);
   const availCount = poolTickets.filter(p => p.status === "Available").length;
 
@@ -1346,7 +1442,7 @@ function renderPools() {
     <div class="item-box">
       <div>
         <b>${esc(p.name)}</b> <span class="pill info">${esc(p.type)}</span>
-        <div class="muted">Value: <b>${fmtMoney(p.value)}</b> · Planned Winners: <b>${p.quota}</b></div>
+        <div class="muted">Value: <b>${fmtMoney(p.value)}</b> · Ticket Price: <b>${fmtMoney(p.ticketPrice ?? 0)}</b> · Planned Winners: <b>${p.quota}</b></div>
       </div>
       <button type="button" class="danger" onclick="deletePool('${esc(p.id)}')">Remove</button>
     </div>
@@ -1375,19 +1471,25 @@ window.renderParticipants = function () {
   const poolMap = Object.fromEntries(state.pools.map(p => [p.id, p.name]));
   const rows = state.participants.filter(p => {
     if (!q) return true;
-    return [p.ticket, p.name, p.phone, p.country, p.status, poolMap[p.poolId] || ""].join(" ").toLowerCase().includes(q);
+    return [p.ticket, p.name, p.phone, p.country, p.paymentMethod, p.paymentRef, p.status, poolMap[p.poolId] || ""].join(" ").toLowerCase().includes(q);
   });
 
   document.getElementById("participantsBody").innerHTML = rows.map(p => {
     const isAvail = p.status === "Available";
+    const payInfo = p.paymentRef
+      ? `<div class="muted">${esc(p.paymentMethod || "")} • <code>${esc(p.paymentRef)}</code></div>`
+      : "";
+    const verifyBtn = !isAvail
+      ? `<button type="button" class="secondary" style="padding:5px 9px;font-size:12px;margin-right:4px" onclick="toggleTicketPaymentStatus('${esc(p.id)}')">${p.paymentStatus === "Verified" ? "Verified" : "Verify Payment"}</button>`
+      : "";
     return `
       <tr>
         <td><b>${esc(p.ticket)}</b></td>
         <td><span class="pill ${isAvail ? "info" : "ok"}">${esc(p.status)}</span></td>
         <td>${esc(p.name || "—")}</td>
-        <td>${esc(p.phone || "—")}<br><span class="muted">${esc(p.country || "—")}</span></td>
+        <td>${esc(p.phone || "—")}<br><span class="muted">${esc(p.country || "—")}</span>${payInfo}</td>
         <td>${esc(poolMap[p.poolId] || "All Pools")}</td>
-        <td><button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removeParticipant('${esc(p.id)}')">Delete</button></td>
+        <td>${verifyBtn}<button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removeParticipant('${esc(p.id)}')">Delete</button></td>
       </tr>
     `;
   }).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">No tickets generated yet.</td></tr>`;
@@ -1446,12 +1548,12 @@ document.getElementById("exportCsvBtn").addEventListener("click", () => {
   const lines = [headers, ...state.winners.map(w => [
     w.drawnAt, w.poolName, w.ticket, w.winnerName, w.phone, w.country, w.code, w.payoutStatus
   ])].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","));
-  downloadFile(lines.join("\n"), "abayneh_multi_prize_winners.csv", "text/csv;charset=utf-8;");
+  downloadFile(lines.join("\n"), "ds_multi_prize_winners.csv", "text/csv;charset=utf-8;");
 });
 
 document.getElementById("exportJsonBtn").addEventListener("click", () => {
   if (!isAdmin()) return alert("Admin access required for full JSON backup.");
-  downloadFile(JSON.stringify(state, null, 2), "abayneh_multi_prize_draw_backup.json", "application/json");
+  downloadFile(JSON.stringify(state, null, 2), "ds_multi_prize_draw_backup.json", "application/json");
 });
 
 window.addEventListener("beforeinstallprompt", (e) => {
