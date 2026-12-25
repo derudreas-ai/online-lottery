@@ -1,10 +1,12 @@
-const CACHE_NAME = "ds-multi-prize-draw-v8";
+const CACHE_NAME = "ds-multi-prize-draw-v9";
 const ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./sw.js",
-  "./icon.svg"
+  "./icon.svg",
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
