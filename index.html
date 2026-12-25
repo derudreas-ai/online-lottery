@@ -4,9 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="DS Draw">
   <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
   <title>DS Multi-Prize Draw Hub | DS የብዙ እጣ ማውጫ</title>
   <style>
     :root{
@@ -34,6 +37,8 @@
     button.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.28)}
     button.tiktok{background:linear-gradient(135deg,#111827,#1f2937);color:#fff;border:1.5px solid #2dd4bf;box-shadow:0 8px 20px rgba(15,23,42,.22)}
     button.tiktok:hover:not(:disabled){border-color:#fb7185}
+    button.youtube{background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;box-shadow:0 6px 16px rgba(185,28,28,.25)}
+    button.telegram{background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;box-shadow:0 6px 16px rgba(2,132,199,.25)}
     main{max-width:1240px;margin:18px auto;padding:0 14px 64px}
     .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 26px rgba(15,23,42,.05);margin-bottom:14px}
     .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
@@ -82,13 +87,12 @@
     .pay-box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;margin:8px 0 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
     .pay-acct{font-size:18px;font-weight:900;letter-spacing:.5px;color:var(--brand2)}
 
-    /* Broadcast Card */
+    .install-banner{border:2px solid var(--gold);background:linear-gradient(120deg,#fffbeb,#fef3c7);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
     .live-card-shell{background:linear-gradient(135deg,#fffdf7,#f8fafc);border:1px solid #fde68a}
     .live-frame-box{min-height:240px;background:radial-gradient(circle at top,#1e3a8a,#0f172a 75%);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#e2e8f0;overflow:hidden;padding:18px;text-align:center;border:1px solid rgba(253,230,138,.35)}
     .live-dot{width:9px;height:9px;border-radius:50%;background:#f43f5e;box-shadow:0 0 0 5px rgba(244,63,94,.22);animation:pulseLive 1.4s infinite}
     @keyframes pulseLive{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
 
-    /* Dramatic Live Draw Arena */
     .draw-mode-toggle{display:flex;gap:8px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}
     .mode-pill{background:rgba(255,255,255,.12);color:#e2e8f0;border:1px solid rgba(255,255,255,.25);padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer}
     .mode-pill.active{background:var(--gold);color:#0f172a;border-color:#fde68a}
@@ -105,9 +109,8 @@
     .wheel-pointer{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:22px solid #fde047;z-index:4;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
     .wheel-canvas{border-radius:50%;border:4px solid #fde68a;box-shadow:0 0 28px rgba(253,230,138,.3)}
 
-    /* Full-Screen Congratulations Overlay */
     .congrats-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.82);display:grid;place-items:center;z-index:90;padding:16px;overflow:hidden}
-    .congrats-card{position:relative;background:linear-gradient(145deg,#0f172a,#1e3a8a 65%,#0f172a);border:3px solid #fde047;border-radius:22px;padding:30px 26px;max-width:480px;width:100%;text-align:center;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);animation:popIn .45s cubic-bezier(.16,1,.3,1);z-index:2}
+    .congrats-card{position:relative;background:linear-gradient(145deg,#0f172a,#1e3a8a 65%,#0f172a);border:3px solid #fde047;border-radius:22px;padding:30px 26px;max-width:500px;width:100%;text-align:center;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);animation:popIn .45s cubic-bezier(.16,1,.3,1);z-index:2}
     @keyframes popIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
     .congrats-trophy{font-size:52px;line-height:1;margin-bottom:6px;animation:trophyBounce 1s infinite alternate}
     @keyframes trophyBounce{0%{transform:translateY(0) scale(1)}100%{transform:translateY(-8px) scale(1.08)}}
@@ -125,7 +128,7 @@
 <body>
 <header>
   <div class="brand-lockup">
-    <div class="brand-badge"><img src="./icon.svg" alt="DS Logo"></div>
+    <div class="brand-badge"><img src="./icon-192.png" alt="DS Logo" onerror="this.src='./icon.svg'"></div>
     <div>
       <h1 id="hdrTitle">DS Multi-Prize Draw Hub</h1>
       <small id="hdrSub">Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Firebase Cloud & Multi-Currency PWA</small>
@@ -154,6 +157,19 @@
 </header>
 
 <main>
+  <!-- Standalone PWA Install Banner -->
+  <section id="installNoticeBanner" class="card install-banner hidden no-print">
+    <div>
+      <span class="pill gold">STANDALONE APP</span>
+      <h3 style="margin:6px 0 2px" id="installNoticeTitle">Participate in DS Draw as a Standalone App</h3>
+      <div class="muted" id="installNoticeText">Install DS Multi-Prize Draw Hub for full-screen live draws and faster access.</div>
+    </div>
+    <div class="actions">
+      <button type="button" class="gold hidden" id="bannerInstallBtn">Install App</button>
+      <button type="button" class="secondary" onclick="dismissInstallBanner()">Later</button>
+    </div>
+  </section>
+
   <!-- 5-Minute Pre-Draw Countdown Banner -->
   <section id="countdownBanner" class="countdown-banner hidden">
     <div>
@@ -168,11 +184,17 @@
     <div class="section-title">
       <div>
         <h2 style="margin:0" id="overviewTitle">Draw & Prize Overview</h2>
-        <span class="muted" id="overviewSub">Pick available ticket numbers, pay via Telebirr / eBirr / CBE, track live countdowns, and view verified winners.</span>
+        <span class="muted" id="overviewSub">Pick available ticket numbers, pay via Telebirr / eBirr / CBE, watch live externally, and view verified winners.</span>
       </div>
       <div class="actions no-print">
         <a id="headerTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
           <button type="button" class="tiktok"><span class="live-dot"></span> TikTok LIVE</button>
+        </a>
+        <a id="headerYouTubeBtn" href="https://www.youtube.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+          <button type="button" class="youtube">YouTube LIVE</button>
+        </a>
+        <a id="headerTelegramBtn" href="https://t.me/your_group_username" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+          <button type="button" class="telegram">Telegram Group</button>
         </a>
         <button type="button" class="secondary" id="exportCsvBtn">Export Winners CSV</button>
         <button type="button" class="secondary admin-only" id="exportJsonBtn">JSON Backup</button>
@@ -220,7 +242,6 @@
       </div>
     </div>
 
-    <!-- Payment Method & Copy Account Box -->
     <div style="margin:10px 0 12px;padding-top:10px;border-top:1px solid var(--line)">
       <label style="margin-bottom:6px">Payment Method & Ticket Price: <span class="pill gold" id="pickPriceBadge">ETB 0</span></label>
       <div class="pay-methods">
@@ -337,20 +358,36 @@
         <div>
           <span class="pill live"><span class="live-dot"></span> LIVE STUDIO</span>
           <h3 style="margin:6px 0 0">Admin Live Broadcast & Recorded Announcement</h3>
-          <span class="muted">Join DS on TikTok LIVE, embed a YouTube Live stream, or play a recorded voice/video celebration.</span>
+          <span class="muted">Open TikTok LIVE, YouTube LIVE, or Telegram in your external browser, or play a recorded voice/video celebration.</span>
         </div>
-        <a id="stageTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-          <button type="button" class="tiktok"><span class="live-dot"></span> Go to TikTok LIVE</button>
-        </a>
+        <div class="actions">
+          <a id="stageTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+            <button type="button" class="tiktok"><span class="live-dot"></span> TikTok LIVE</button>
+          </a>
+          <a id="stageYouTubeBtn" href="https://www.youtube.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+            <button type="button" class="youtube">YouTube LIVE</button>
+          </a>
+          <a id="stageTelegramBtn" href="https://t.me/your_group_username" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+            <button type="button" class="telegram">Telegram Group</button>
+          </a>
+        </div>
       </div>
 
       <div class="admin-only formgrid" style="margin-bottom:12px">
         <div>
-          <label>TikTok LIVE Profile / Room Link</label>
+          <label>TikTok LIVE Link</label>
           <input id="tiktokLiveUrlInput" placeholder="https://www.tiktok.com/@username/live">
         </div>
         <div>
-          <label>Live Embed URL (YouTube Embed / TikTok Video)</label>
+          <label>YouTube LIVE Link</label>
+          <input id="youtubeLiveUrlInput" placeholder="https://www.youtube.com/@handle/live">
+        </div>
+        <div>
+          <label>Telegram Group Link</label>
+          <input id="telegramGroupUrlInput" placeholder="https://t.me/your_group_username">
+        </div>
+        <div>
+          <label>Optional Embed URL (YouTube / TikTok Video)</label>
           <input id="liveStreamUrlInput" placeholder="https://www.youtube.com/embed/VIDEO_ID">
         </div>
         <div>
@@ -365,7 +402,7 @@
 
       <div class="grid2">
         <div id="liveStreamContainer" class="live-frame-box">
-          <span>No embedded stream active yet.</span>
+          <span>No embedded stream active yet. Use the external TikTok LIVE or YouTube LIVE buttons above.</span>
         </div>
         <div style="background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -579,7 +616,13 @@
     <div class="muted" style="color:#cbd5e1;margin-bottom:18px" id="congratsVerifyCode">Verification Code: —</div>
     <div class="actions" style="justify-content:center;flex-wrap:wrap">
       <a id="congratsTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-        <button type="button" class="tiktok"><span class="live-dot"></span> Watch TikTok LIVE</button>
+        <button type="button" class="tiktok"><span class="live-dot"></span> TikTok LIVE</button>
+      </a>
+      <a id="congratsYouTubeBtn" href="https://www.youtube.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+        <button type="button" class="youtube">YouTube LIVE</button>
+      </a>
+      <a id="congratsTelegramBtn" href="https://t.me/your_group_username" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+        <button type="button" class="telegram">Telegram</button>
       </a>
       <button type="button" class="gold" onclick="closeCongratsModal()">Awesome! Close</button>
     </div>
@@ -594,10 +637,13 @@ import {
   onSnapshot, getDoc, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-const STORAGE_KEY = "ds_multi_prize_draw_fb_v8";
+const STORAGE_KEY = "ds_multi_prize_draw_fb_v9";
 const FB_CONFIG_KEY = "ds_firebase_config_v2";
+const INSTALL_DISMISSED_KEY = "ds_install_banner_dismissed_v1";
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
 const DEFAULT_TIKTOK_LIVE_URL = "https://www.tiktok.com/live";
+const DEFAULT_YOUTUBE_LIVE_URL = "https://www.youtube.com/live";
+const DEFAULT_TELEGRAM_GROUP_URL = "https://t.me/your_group_username";
 
 const ADMIN_ROLES = [
   "admin",
@@ -687,6 +733,8 @@ function defaultState() {
       drawStartAtMs: null,
       countdownTriggeredByTicket: false,
       tiktokLiveUrl: DEFAULT_TIKTOK_LIVE_URL,
+      youtubeLiveUrl: DEFAULT_YOUTUBE_LIVE_URL,
+      telegramGroupUrl: DEFAULT_TELEGRAM_GROUP_URL,
       liveStreamUrl: "",
       recordedMediaUrl: ""
     },
@@ -722,7 +770,7 @@ function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function safeExternalUrl(raw, fallback = DEFAULT_TIKTOK_LIVE_URL) {
+function safeExternalUrl(raw, fallback) {
   const s = String(raw || "").trim();
   return /^https:\/\//i.test(s) ? s : fallback;
 }
@@ -743,6 +791,49 @@ function makeVerifyCode(ticket, poolName) {
   const cleanPool = String(poolName || "DS").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "DS";
   return `DS-${cleanPool}-${rand}-${String(ticket).slice(-4).toUpperCase()}`;
 }
+
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function isIosSafari() {
+  const ua = navigator.userAgent || "";
+  return /iPad|iPhone|iPod/.test(ua) && /WebKit/.test(ua) && !/CriOS|FxiOS/.test(ua);
+}
+
+function updateInstallNoticeUI() {
+  const banner = document.getElementById("installNoticeBanner");
+  const textEl = document.getElementById("installNoticeText");
+  const actionBtn = document.getElementById("bannerInstallBtn");
+  const headerBtn = document.getElementById("installBtn");
+  if (!banner || !textEl || !actionBtn) return;
+
+  if (isStandaloneApp()) {
+    banner.classList.add("hidden");
+    headerBtn?.classList.add("hidden");
+    return;
+  }
+
+  if (deferredPrompt) {
+    headerBtn?.classList.remove("hidden");
+    if (localStorage.getItem(INSTALL_DISMISSED_KEY) !== "1") {
+      textEl.textContent = "Tap Install App to add DS Draw to your home screen as a standalone app.";
+      actionBtn.classList.remove("hidden");
+      banner.classList.remove("hidden");
+    }
+  } else if (isIosSafari() && localStorage.getItem(INSTALL_DISMISSED_KEY) !== "1") {
+    textEl.textContent = "On iPhone/iPad Safari: tap Share (⬆️) then Add to Home Screen for standalone mode.";
+    actionBtn.classList.add("hidden");
+    banner.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+  }
+}
+
+window.dismissInstallBanner = function () {
+  localStorage.setItem(INSTALL_DISMISSED_KEY, "1");
+  document.getElementById("installNoticeBanner")?.classList.add("hidden");
+};
 
 window.toggleDrawSound = function () {
   soundEnabled = !soundEnabled;
@@ -798,24 +889,40 @@ function normalizeBroadcastUrl(rawUrl) {
   return { kind: "iframe", url };
 }
 
-function syncTikTokLinks() {
-  const href = safeExternalUrl(state.drawConfig?.tiktokLiveUrl, DEFAULT_TIKTOK_LIVE_URL);
+function syncExternalLinks() {
+  const cfg = state.drawConfig || {};
+  const ttHref = safeExternalUrl(cfg.tiktokLiveUrl, DEFAULT_TIKTOK_LIVE_URL);
+  const ytHref = safeExternalUrl(cfg.youtubeLiveUrl, DEFAULT_YOUTUBE_LIVE_URL);
+  const tgHref = safeExternalUrl(cfg.telegramGroupUrl, DEFAULT_TELEGRAM_GROUP_URL);
+
   ["headerTikTokBtn", "stageTikTokBtn", "congratsTikTokBtn"].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.href = href;
+    if (el) el.href = ttHref;
+  });
+  ["headerYouTubeBtn", "stageYouTubeBtn", "congratsYouTubeBtn"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.href = ytHref;
+  });
+  ["headerTelegramBtn", "stageTelegramBtn", "congratsTelegramBtn"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.href = tgHref;
   });
 }
 
 function renderBroadcastConfig() {
-  syncTikTokLinks();
+  syncExternalLinks();
   const cfg = state.drawConfig || {};
   const ttInput = document.getElementById("tiktokLiveUrlInput");
+  const ytInput = document.getElementById("youtubeLiveUrlInput");
+  const tgInput = document.getElementById("telegramGroupUrlInput");
   const streamInput = document.getElementById("liveStreamUrlInput");
   const mediaInput = document.getElementById("recordedMediaUrlInput");
   const streamBox = document.getElementById("liveStreamContainer");
   const videoEl = document.getElementById("recordedAnnouncementVideo");
 
   if (ttInput && document.activeElement !== ttInput) ttInput.value = cfg.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL;
+  if (ytInput && document.activeElement !== ytInput) ytInput.value = cfg.youtubeLiveUrl || DEFAULT_YOUTUBE_LIVE_URL;
+  if (tgInput && document.activeElement !== tgInput) tgInput.value = cfg.telegramGroupUrl || DEFAULT_TELEGRAM_GROUP_URL;
   if (streamInput && document.activeElement !== streamInput) streamInput.value = cfg.liveStreamUrl || "";
   if (mediaInput && document.activeElement !== mediaInput) mediaInput.value = cfg.recordedMediaUrl || "";
 
@@ -827,15 +934,14 @@ function renderBroadcastConfig() {
     } else if (norm.kind === "external") {
       streamBox.style.padding = "18px";
       streamBox.innerHTML = `
-        <div class="pill live"><span class="live-dot"></span> TikTok LIVE External</div>
-        <div class="muted" style="color:#e2e8f0">TikTok LIVE opens outside embedded frames.</div>
+        <div class="pill live"><span class="live-dot"></span> External Live Link</div>
+        <div class="muted" style="color:#e2e8f0">Opens in your external browser or app.</div>
         <a href="${esc(norm.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-          <button type="button" class="tiktok">Open TikTok LIVE Room</button>
+          <button type="button" class="tiktok">Open Live Room</button>
         </a>`;
     } else {
       streamBox.style.padding = "18px";
-      streamBox.innerHTML = `
-        <span>Hosting live on TikTok? Tap <b>Go to TikTok LIVE</b> above or paste a YouTube embed link.</span>`;
+      streamBox.innerHTML = `<span>No embedded stream active yet. Use the TikTok LIVE, YouTube LIVE, or Telegram buttons above.</span>`;
     }
   }
 
@@ -850,9 +956,11 @@ function renderBroadcastConfig() {
 window.saveBroadcastConfig = async function () {
   if (!isAdmin()) return alert("Admin access required.");
   const tiktokLiveUrl = safeExternalUrl(document.getElementById("tiktokLiveUrlInput").value, DEFAULT_TIKTOK_LIVE_URL);
+  const youtubeLiveUrl = safeExternalUrl(document.getElementById("youtubeLiveUrlInput").value, DEFAULT_YOUTUBE_LIVE_URL);
+  const telegramGroupUrl = safeExternalUrl(document.getElementById("telegramGroupUrlInput").value, DEFAULT_TELEGRAM_GROUP_URL);
   const liveStreamUrl = document.getElementById("liveStreamUrlInput").value.trim();
   const recordedMediaUrl = document.getElementById("recordedMediaUrlInput").value.trim();
-  await persistDrawConfig({ tiktokLiveUrl, liveStreamUrl, recordedMediaUrl });
+  await persistDrawConfig({ tiktokLiveUrl, youtubeLiveUrl, telegramGroupUrl, liveStreamUrl, recordedMediaUrl });
   renderBroadcastConfig();
 };
 
@@ -1007,7 +1115,7 @@ function launchConfetti() {
 }
 
 window.showCongratsOverlay = function (winDoc) {
-  syncTikTokLinks();
+  syncExternalLinks();
   document.getElementById("congratsTicket").textContent = winDoc.ticket || "—";
   document.getElementById("congratsWinnerName").textContent = winDoc.winnerName || "Winner";
   document.getElementById("congratsPrizeName").textContent = winDoc.poolName || "Prize Category";
@@ -1128,6 +1236,8 @@ async function initFirebaseFromStorage() {
           drawStartAtMs: data.drawStartAtMs || null,
           countdownTriggeredByTicket: Boolean(data.countdownTriggeredByTicket),
           tiktokLiveUrl: data.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL,
+          youtubeLiveUrl: data.youtubeLiveUrl || DEFAULT_YOUTUBE_LIVE_URL,
+          telegramGroupUrl: data.telegramGroupUrl || DEFAULT_TELEGRAM_GROUP_URL,
           liveStreamUrl: data.liveStreamUrl || "",
           recordedMediaUrl: data.recordedMediaUrl || ""
         };
@@ -1310,15 +1420,17 @@ async function persistDrawConfig(partial = {}) {
   if (isFirebaseConnected && db) {
     try {
       await setDoc(doc(db, "settings", "drawConfig"), {
-        lang: state.lang,
-        currency: state.currency,
-        rules: state.rules,
-        rulesAm: state.rulesAm,
-        drawStatus: state.drawConfig.drawStatus,
-        activePoolId: state.drawConfig.activePoolId,
-        drawStartAtMs: state.drawConfig.drawStartAtMs,
+        lang: state.lang || "am",
+        currency: state.currency || "ETB",
+        rules: state.rules ?? "",
+        rulesAm: state.rulesAm ?? "",
+        drawStatus: state.drawConfig.drawStatus || "idle",
+        activePoolId: state.drawConfig.activePoolId || "pool_car",
+        drawStartAtMs: state.drawConfig.drawStartAtMs ?? null,
         countdownTriggeredByTicket: Boolean(state.drawConfig.countdownTriggeredByTicket),
         tiktokLiveUrl: state.drawConfig.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL,
+        youtubeLiveUrl: state.drawConfig.youtubeLiveUrl || DEFAULT_YOUTUBE_LIVE_URL,
+        telegramGroupUrl: state.drawConfig.telegramGroupUrl || DEFAULT_TELEGRAM_GROUP_URL,
         liveStreamUrl: state.drawConfig.liveStreamUrl || "",
         recordedMediaUrl: state.drawConfig.recordedMediaUrl || ""
       }, { merge: true });
@@ -1943,6 +2055,7 @@ function renderAll() {
   renderWinners();
   renderBroadcastConfig();
   updateCountdownUI();
+  updateInstallNoticeUI();
   applyRoleUI();
 }
 
@@ -1969,19 +2082,29 @@ document.getElementById("exportJsonBtn").addEventListener("click", () => {
   downloadFile(JSON.stringify(state, null, 2), "ds_multi_prize_draw_backup.json", "application/json");
 });
 
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  document.getElementById("installBtn").classList.remove("hidden");
-});
-
-document.getElementById("installBtn").addEventListener("click", async () => {
+async function triggerInstallPrompt() {
   if (!deferredPrompt) return;
   deferredPrompt.prompt();
   await deferredPrompt.userChoice;
   deferredPrompt = null;
   document.getElementById("installBtn").classList.add("hidden");
+  updateInstallNoticeUI();
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  updateInstallNoticeUI();
 });
+
+window.addEventListener("appinstalled", () => {
+  deferredPrompt = null;
+  localStorage.removeItem(INSTALL_DISMISSED_KEY);
+  updateInstallNoticeUI();
+});
+
+document.getElementById("installBtn").addEventListener("click", triggerInstallPrompt);
+document.getElementById("bannerInstallBtn").addEventListener("click", triggerInstallPrompt);
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
