@@ -1,4 +1,4 @@
-const CACHE_NAME = "ds-multi-prize-draw-v7";
+const CACHE_NAME = "ds-multi-prize-draw-v8";
 const ASSETS = [
   "./",
   "./index.html",
