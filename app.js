@@ -1,20 +1,11 @@
-import { USE_FIREBASE, firebaseConfig } from "./firebase-config.js";
+import { USE_FIREBASE, ADMIN_EMAIL, DEMO_ADMIN_CREDENTIALS, firebaseConfig } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
-const STORAGE_KEY = "ds_draw_state_v1";
+const STORAGE_KEY = "ds_draw_state_v2";
 
 const DEFAULT_STATE = {
-  payment: {
-    phone: "0911000000",
-    telebirr: "0911000000",
-    ebirr: "0911000000",
-    cbe: "1000000000000"
-  },
-  liveLinks: {
-    telegram: "",
-    tiktok: "",
-    youtube: ""
-  },
+  payment: { phone: "0911000000", telebirr: "0911000000", ebirr: "0911000000", cbe: "1000000000000" },
+  liveLinks: { telegram: "", tiktok: "", youtube: "" },
   draws: [
     { id: "d-1000", title: "1,000 ብር ልዩ ዕጣ", price: 1000, totalTickets: 30, prize1: 15000, prize2: 5000, prize3: 2000, countdownEndsAt: null, alerted5: false, alerted2: false, alerted1: false },
     { id: "d-500", title: "500 ብር ፈጣን ዕጣ", price: 500, totalTickets: 40, prize1: 10000, prize2: 3000, prize3: 1000, countdownEndsAt: null, alerted5: false, alerted2: false, alerted1: false }
@@ -34,6 +25,10 @@ let recordedBlob = null;
 let recordedUrl = null;
 let db = null;
 let storage = null;
+let auth = null;
+let authModule = null;
+let isAdminAuthenticated = false;
+let currentAdminEmail = "";
 
 function nowTime() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -51,31 +46,149 @@ function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
 }
 
+function requireAdmin() {
+  if (!isAdminAuthenticated) {
+    openAdminModal();
+    return false;
+  }
+  return true;
+}
+
 async function initFirebase() {
   if (!USE_FIREBASE) {
     $("modePill").textContent = "● Demo Mode";
+    isAdminAuthenticated = sessionStorage.getItem("ds_demo_admin") === "1";
+    currentAdminEmail = isAdminAuthenticated ? DEMO_ADMIN_CREDENTIALS.email : "";
+    updateAdminVisibility();
     return;
   }
+
   const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
   const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
   const st = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
+  authModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+
   const app = initializeApp(firebaseConfig);
   db = { ...fs, instance: fs.getFirestore(app) };
   storage = { ...st, instance: st.getStorage(app) };
+  auth = authModule.getAuth(app);
   $("modePill").textContent = "● Firebase Live";
+
+  authModule.onAuthStateChanged(auth, (user) => {
+    const expected = (ADMIN_EMAIL || "").trim().toLowerCase();
+    const actual = (user?.email || "").trim().toLowerCase();
+    isAdminAuthenticated = Boolean(user && (!expected || actual === expected));
+    currentAdminEmail = user?.email || "";
+    updateAdminVisibility();
+  });
 
   db.onSnapshot(db.doc(db.instance, "ds_draw", "main"), (snap) => {
     if (!snap.exists()) return;
-    const data = snap.data();
-    state = { ...state, ...data };
+    state = { ...state, ...snap.data() };
     saveState();
     renderAll();
   });
 }
 
+function updateAdminVisibility() {
+  const tabBtn = $("adminTabBtn");
+  const logoutBtn = $("btnAdminLogout");
+  const badge = $("adminSessionLabel");
+
+  if (isAdminAuthenticated) {
+    tabBtn.style.display = "inline-block";
+    logoutBtn.style.display = "inline-block";
+    badge.textContent = `Admin: ${currentAdminEmail}`;
+  } else {
+    tabBtn.style.display = "none";
+    logoutBtn.style.display = "none";
+    badge.textContent = "";
+    if ($("adminPane").classList.contains("active")) {
+      switchPane("playPane");
+    }
+  }
+}
+
+function openAdminModal() {
+  $("adminLoginError").textContent = "";
+  $("adminEmailInput").value = "";
+  $("adminPasswordInput").value = "";
+  $("adminModal").classList.add("open");
+  $("adminEmailInput").focus();
+}
+
+function closeAdminModal() {
+  $("adminModal").classList.remove("open");
+}
+
+$("btnCloseModal").addEventListener("click", closeAdminModal);
+$("adminModal").addEventListener("click", (e) => {
+  if (e.target === $("adminModal")) closeAdminModal();
+});
+
+$("adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("adminEmailInput").value.trim();
+  const password = $("adminPasswordInput").value;
+  $("adminLoginError").textContent = "";
+
+  if (!USE_FIREBASE) {
+    if (
+      email.toLowerCase() === DEMO_ADMIN_CREDENTIALS.email.toLowerCase() &&
+      password === DEMO_ADMIN_CREDENTIALS.password
+    ) {
+      isAdminAuthenticated = true;
+      currentAdminEmail = email;
+      sessionStorage.setItem("ds_demo_admin", "1");
+      updateAdminVisibility();
+      closeAdminModal();
+      switchPane("adminPane");
+      notify("የአስተዳዳሪ መግቢያ ተሳክቷል ✅");
+    } else {
+      $("adminLoginError").textContent = "የተሳሳተ Demo Gmail ወይም Password።";
+    }
+    return;
+  }
+
+  try {
+    const cred = await authModule.signInWithEmailAndPassword(auth, email, password);
+    const expected = (ADMIN_EMAIL || "").trim().toLowerCase();
+    if (expected && (cred.user.email || "").toLowerCase() !== expected) {
+      await authModule.signOut(auth);
+      $("adminLoginError").textContent = "ይህ ጂሜይል የአስተዳዳሪ ፈቃድ የለውም።";
+      return;
+    }
+    isAdminAuthenticated = true;
+    currentAdminEmail = cred.user.email || email;
+    updateAdminVisibility();
+    closeAdminModal();
+    switchPane("adminPane");
+    notify("የአስተዳዳሪ መግቢያ ተሳክቷል ✅");
+  } catch (_) {
+    $("adminLoginError").textContent = "መግቢያ አልተሳካም። Gmail እና Password ያረጋግጡ።";
+  }
+});
+
+$("btnAdminLogout").addEventListener("click", async () => {
+  if (USE_FIREBASE && auth && authModule) {
+    await authModule.signOut(auth);
+  }
+  isAdminAuthenticated = false;
+  currentAdminEmail = "";
+  sessionStorage.removeItem("ds_demo_admin");
+  updateAdminVisibility();
+  switchPane("playPane");
+  notify("ከአስተዳዳሪ ወጥተዋል።");
+});
+
+function switchPane(paneId) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.pane === paneId));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
+}
+
 async function syncCloud() {
   saveState();
-  if (USE_FIREBASE && db) {
+  if (USE_FIREBASE && db && isAdminAuthenticated) {
     await db.setDoc(db.doc(db.instance, "ds_draw", "main"), state, { merge: true });
   }
 }
@@ -113,10 +226,8 @@ $("btnNotif").addEventListener("click", async () => {
 
 document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
-    btn.classList.add("active");
-    $(btn.dataset.pane).classList.add("active");
+    if (btn.dataset.pane === "adminPane" && !isAdminAuthenticated) return openAdminModal();
+    switchPane(btn.dataset.pane);
   });
 });
 
@@ -155,7 +266,7 @@ $("btnBook").addEventListener("click", async () => {
   selectedTicket = null;
   $("pName").value = "";
   $("pPhone").value = "";
-  await syncCloud();
+  saveState();
   renderAll();
   notify(`🎟️ ${booking.ticket} ተይዟል (${name})። እባክዎ ክፍያ ፈጽመው Verify ያድርጉ።`, "warn");
 
@@ -163,7 +274,7 @@ $("btnBook").addEventListener("click", async () => {
   if (takenCount >= draw.totalTickets && !draw.countdownEndsAt) {
     draw.countdownEndsAt = Date.now() + 5 * 60 * 1000;
     draw.alerted5 = false; draw.alerted2 = false; draw.alerted1 = false;
-    await syncCloud();
+    saveState();
     notify(`🔥 ${draw.title} ቲኬቶች ሞልተዋል! 5 ደቂቃ ቆጠራ ተጀምሯል።`, "danger");
   }
 });
@@ -176,15 +287,15 @@ $("btnSubmitProof").addEventListener("click", async () => {
   const bk = state.bookings.find((b) => b.drawId === draw.id && b.ticket === ticket && b.status !== "rejected");
   if (!bk) return alert("በዚህ ዕጣ ውስጥ እንደዚህ ያለ ወረፋ አልተገኘም።");
   bk.proof = proof;
-  await syncCloud();
+  saveState();
   renderBookings();
   $("vTicket").value = "";
   $("vProof").value = "";
   notify(`📩 የ${ticket} ደረሰኝ ገብቷል። አድሚን ያረጋግጠዋል።`);
 });
 
-// Admin: Save Payment & Live Links
 $("btnSaveSettings").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
   state.payment = {
     phone: $("cfgPhone").value.trim(),
     telebirr: $("cfgTelebirr").value.trim(),
@@ -201,8 +312,8 @@ $("btnSaveSettings").addEventListener("click", async () => {
   notify("የክፍያ እና የቀጥታ ሊንኮች ተቀምጠዋል ✅");
 });
 
-// Admin: Create or Edit Draw
 $("btnSaveDraw").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
   const id = $("drawEditId").value || "d-" + Date.now();
   const item = {
     id,
@@ -226,6 +337,7 @@ $("btnSaveDraw").addEventListener("click", async () => {
 });
 
 $("btnStart5Min").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
   const draw = getActiveDraw();
   draw.countdownEndsAt = Date.now() + 5 * 60 * 1000;
   draw.alerted5 = false; draw.alerted2 = false; draw.alerted1 = false;
@@ -233,8 +345,8 @@ $("btnStart5Min").addEventListener("click", async () => {
   notify(`⏱️ ${draw.title} — 5 ደቂቃ ቆጠራ ተጀምሯል!`, "warn");
 });
 
-// Admin: Verify / Reject Bookings
 window.setBookingStatus = async (id, status) => {
+  if (!requireAdmin()) return;
   const bk = state.bookings.find((b) => b.id === id);
   if (!bk) return;
   bk.status = status;
@@ -243,8 +355,8 @@ window.setBookingStatus = async (id, status) => {
   notify(`ቲኬት ${bk.ticket} — ${status === "verified" ? "ተረጋግጧል ✅" : "ተሰርዟል ❌"}`);
 };
 
-// Admin: Winners
 $("btnPublishWinners").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
   const draw = getActiveDraw();
   const w1 = $("win1").value.trim();
   const w2 = $("win2").value.trim();
@@ -262,8 +374,8 @@ $("btnPublishWinners").addEventListener("click", async () => {
   notify(`🏆 ${draw.title} አሸናፊዎች ይፋ ሆኑ!`, "warn");
 });
 
-// Voice Recorder
 $("btnRec").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     chunks = [];
@@ -291,6 +403,7 @@ $("btnStop").addEventListener("click", () => {
 });
 
 $("btnSendNews").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
   const title = $("newsTitle").value.trim() || "ማሳወቂያ";
   const body = $("newsBody").value.trim();
   let audioUrl = recordedUrl;
@@ -307,7 +420,6 @@ $("btnSendNews").addEventListener("click", async () => {
   notify(`📢 አዲስ ዜና: ${title}`);
 });
 
-// Countdown ticker
 setInterval(() => {
   const draw = getActiveDraw();
   const badge = $("countdownBadge");
@@ -386,7 +498,6 @@ function renderDraws() {
     grid.appendChild(btn);
   }
 
-  // Admin draw list
   $("adminDrawList").innerHTML = state.draws.map((d) => `
     <div class="pay-row">
       <div><strong>${d.title}</strong> <span class="muted">(${d.price} ብር · ${d.totalTickets} ቲኬት)</span></div>
@@ -396,6 +507,7 @@ function renderDraws() {
 }
 
 window.editDraw = (id) => {
+  if (!requireAdmin()) return;
   const d = state.draws.find((x) => x.id === id);
   if (!d) return;
   $("drawEditId").value = d.id;
@@ -428,8 +540,8 @@ function renderBookings() {
     <tr>
       <td><strong>${b.ticket}</strong></td>
       <td>${b.drawTitle}</td>
-      <td>${b.name} (${b.phone})</td>
-      <td>${b.proof || "<span class='muted'>አልገባም</span>"}</td>
+      <td>${b.name}</td>
+      <td>${b.proof ? "ገብቷል" : "<span class='muted'>በመጠባበቅ ላይ</span>"}</td>
       <td><span class="badge b-${b.status}">${b.status}</span></td>
     </tr>
   `).join("");
@@ -481,6 +593,7 @@ function renderAll() {
   renderAlerts();
   renderNews();
   renderWinners();
+  updateAdminVisibility();
 }
 
 renderAll();
