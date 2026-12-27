@@ -1,266 +1,487 @@
 import { USE_FIREBASE, firebaseConfig } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
+const STORAGE_KEY = "ds_draw_state_v1";
 
 const DEFAULT_STATE = {
-  story: {
-    id: "round-1",
-    title: "ዙር #1 — ልዩ ዕጣ",
-    totalTickets: 30,
-    soldTickets: 22,
-    endsAt: Date.now() + 6 * 60 * 1000,
-    prizes: { 1: 10000, 2: 2000, 3: 1000 },
-    alerted5: false,
-    alerted1: false
+  payment: {
+    phone: "0911000000",
+    telebirr: "0911000000",
+    ebirr: "0911000000",
+    cbe: "1000000000000"
   },
-  alerts: [{ type: "info", message: "ወደ DS Story እንኳን በደህና መጡ!", time: new Date().toLocaleTimeString() }],
-  winners: [{
-    roundTitle: "ዙር #0 — የቀደመ ዕጣ",
-    publishedAt: "ዛሬ",
-    items: [
-      { tier: 1, ticketCode: "T-007", amount: 10000 },
-      { tier: 2, ticketCode: "T-019", amount: 2000 },
-      { tier: 3, ticketCode: "T-003", amount: 1000 }
-    ]
-  }],
-  news: [{
-    title: "እንኳን ወደ የዜና እና ድምጽ ማዕከል መጡ",
-    body: "እዚህ ጣውላ ወጣ፣ የ1ኛ/2ኛ/3ኛ ዕጣ ውጤቶች እና የድምጽ መልእክቶች ይለጠፋሉ።",
-    audioUrl: null,
-    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-  }]
+  liveLinks: {
+    telegram: "",
+    tiktok: "",
+    youtube: ""
+  },
+  draws: [
+    { id: "d-1000", title: "1,000 ብር ልዩ ዕጣ", price: 1000, totalTickets: 30, prize1: 15000, prize2: 5000, prize3: 2000, countdownEndsAt: null, alerted5: false, alerted2: false, alerted1: false },
+    { id: "d-500", title: "500 ብር ፈጣን ዕጣ", price: 500, totalTickets: 40, prize1: 10000, prize2: 3000, prize3: 1000, countdownEndsAt: null, alerted5: false, alerted2: false, alerted1: false }
+  ],
+  activeDrawId: "d-1000",
+  bookings: [],
+  alerts: [{ type: "info", msg: "ወደ DS Draw እንኳን በደህና መጡ። ዕጣ ይምረጡ፣ ቲኬት ይቁረጡና ክፍያ ያረጋግጡ።", time: nowTime() }],
+  news: [{ title: "የመክፈቻ ማስታወቂያ", body: "ሁሉም ቲኬቶች ሲያልቁ ሲስተሙ በራሱ 5 ደቂቃ ቆጠራ ይጀምራል።", audioUrl: null, time: nowTime() }],
+  winners: []
 };
 
 let state = loadState();
-let unreadNews = 0;
+let selectedTicket = null;
 let mediaRecorder = null;
-let audioChunks = [];
+let chunks = [];
 let recordedBlob = null;
 let recordedUrl = null;
 let db = null;
 let storage = null;
 
+function nowTime() {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 function loadState() {
   try {
-    const saved = localStorage.getItem("ds_story_state_v2");
-    if (saved) return JSON.parse(saved);
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
   } catch (_) {}
   return structuredClone(DEFAULT_STATE);
 }
 
 function saveState() {
-  try { localStorage.setItem("ds_story_state_v2", JSON.stringify(state)); } catch (_) {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
 }
 
-async function initFirebaseIfEnabled() {
+async function initFirebase() {
   if (!USE_FIREBASE) {
-    $("liveStatus").textContent = "● Demo Mode (Local)";
+    $("modePill").textContent = "● Demo Mode";
     return;
   }
   const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-  const firestore = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-  const fstorage = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
-
+  const fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const st = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
   const app = initializeApp(firebaseConfig);
-  db = { ...firestore, instance: firestore.getFirestore(app) };
-  storage = { ...fstorage, instance: fstorage.getStorage(app) };
-  $("liveStatus").textContent = "● Firebase Live";
+  db = { ...fs, instance: fs.getFirestore(app) };
+  storage = { ...st, instance: st.getStorage(app) };
+  $("modePill").textContent = "● Firebase Live";
 
-  db.onSnapshot(db.doc(db.instance, "stories", "active"), (snap) => {
-    if (snap.exists()) { state.story = { ...state.story, ...snap.data() }; renderAll(); }
-  });
-  db.onSnapshot(db.query(db.collection(db.instance, "news"), db.orderBy("createdAt", "desc")), (snap) => {
-    state.news = snap.docs.map((d) => d.data()); renderNews();
-  });
-  db.onSnapshot(db.query(db.collection(db.instance, "winners"), db.orderBy("createdAt", "desc")), (snap) => {
-    state.winners = snap.docs.map((d) => d.data()); renderWinners();
+  db.onSnapshot(db.doc(db.instance, "ds_draw", "main"), (snap) => {
+    if (!snap.exists()) return;
+    const data = snap.data();
+    state = { ...state, ...data };
+    saveState();
+    renderAll();
   });
 }
 
-function notify(message, type = "info") {
-  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  state.alerts.unshift({ type, message, time });
-  if (state.alerts.length > 30) state.alerts.pop();
+async function syncCloud() {
   saveState();
-  renderAlerts();
-
-  const toast = document.createElement("div");
-  toast.className = `toast ${type}`;
-  toast.textContent = message;
-  $("toastContainer").appendChild(toast);
-  setTimeout(() => toast.remove(), 5000);
-
-  if ("Notification" in window && Notification.permission === "granted") {
-    new Notification("DS Story", { body: message });
+  if (USE_FIREBASE && db) {
+    await db.setDoc(db.doc(db.instance, "ds_draw", "main"), state, { merge: true });
   }
 }
 
-$("btnEnableNotif").addEventListener("click", async () => {
-  if (!("Notification" in window)) return alert("ይህ ብራውዘር ማሳወቂያን አይደግፍም።");
-  const perm = await Notification.requestPermission();
-  if (perm === "granted") notify("የብራውዘር ማሳወቂያ በርቷል! ✅");
+function notify(msg, type = "info") {
+  state.alerts.unshift({ type, msg, time: nowTime() });
+  if (state.alerts.length > 40) state.alerts.pop();
+  saveState();
+  renderAlerts();
+
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("DS Draw", { body: msg });
+  }
+}
+
+function getActiveDraw() {
+  return state.draws.find((d) => d.id === state.activeDrawId) || state.draws[0];
+}
+
+function drawBookings(drawId) {
+  return state.bookings.filter((b) => b.drawId === drawId);
+}
+
+$("btnNotif").addEventListener("click", async () => {
+  if (!("Notification" in window)) return alert("ብራውዘሩ ማሳወቂያን አይደግፍም።");
+  const p = await Notification.requestPermission();
+  if (p === "granted") notify("ማሳወቂያ በርቷል ✅");
 });
 
 document.querySelectorAll(".tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+    document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
     btn.classList.add("active");
-    $(btn.dataset.tab).classList.add("active");
-    if (btn.dataset.tab === "newsTab") { unreadNews = 0; $("newsUnread").textContent = "0"; }
+    $(btn.dataset.pane).classList.add("active");
   });
 });
 
-$("btnBuyTicket").addEventListener("click", async () => {
-  const remaining = Math.max(0, state.story.totalTickets - state.story.soldTickets);
-  if (remaining <= 0) return notify("ሁሉም ቲኬቶች ተሽጠው አልቀዋል!", "danger");
+document.querySelectorAll("[data-copy]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const val = $(btn.dataset.copy).textContent.trim();
+    try { await navigator.clipboard.writeText(val); } catch (_) {}
+    notify(`ተቀድቷል: ${val}`);
+  });
+});
 
-  const buyer = $("buyerName").value.trim() || "ተሳታፊ";
-  const code = $("ticketCodeInput").value.trim() || `T-${String(state.story.soldTickets + 1).padStart(3, "0")}`;
-  state.story.soldTickets += 1;
-  const newRemaining = Math.max(0, state.story.totalTickets - state.story.soldTickets);
-  saveState();
+$("btnBook").addEventListener("click", async () => {
+  const draw = getActiveDraw();
+  if (!draw) return;
+  const name = $("pName").value.trim();
+  const phone = $("pPhone").value.trim();
+  if (!name || !phone) return alert("እባክዎ ስም እና ስልክ ቁጥር ያስገቡ።");
+  if (!selectedTicket) return alert("እባክዎ ከቲኬቶች አንዱን ይምረጡ።");
+
+  const exists = state.bookings.some((b) => b.drawId === draw.id && b.ticket === selectedTicket && b.status !== "rejected");
+  if (exists) return alert("ይህ ቲኬት ተይዟል። ሌላ ይምረጡ።");
+
+  const booking = {
+    id: "bk-" + Date.now(),
+    drawId: draw.id,
+    drawTitle: draw.title,
+    ticket: selectedTicket,
+    name,
+    phone,
+    amount: draw.price,
+    proof: "",
+    status: "pending",
+    createdAt: nowTime()
+  };
+  state.bookings.unshift(booking);
+  selectedTicket = null;
+  $("pName").value = "";
+  $("pPhone").value = "";
+  await syncCloud();
   renderAll();
+  notify(`🎟️ ${booking.ticket} ተይዟል (${name})። እባክዎ ክፍያ ፈጽመው Verify ያድርጉ።`, "warn");
 
-  const msg = `🎟️ ቲኬት ${code} (${buyer}) ተቆርጧል — ${newRemaining} ቲኬት ቀርቷል።`;
-  notify(msg, newRemaining <= 2 ? "danger" : "info");
-
-  if (USE_FIREBASE && db) {
-    await db.setDoc(db.doc(db.instance, "stories", "active"), { soldTickets: state.story.soldTickets }, { merge: true });
-    await db.addDoc(db.collection(db.instance, "alerts"), { type: "TICKET_SOLD", message: msg, remaining: newRemaining, createdAt: db.serverTimestamp() });
+  const takenCount = drawBookings(draw.id).filter((b) => b.status !== "rejected").length;
+  if (takenCount >= draw.totalTickets && !draw.countdownEndsAt) {
+    draw.countdownEndsAt = Date.now() + 5 * 60 * 1000;
+    draw.alerted5 = false; draw.alerted2 = false; draw.alerted1 = false;
+    await syncCloud();
+    notify(`🔥 ${draw.title} ቲኬቶች ሞልተዋል! 5 ደቂቃ ቆጠራ ተጀምሯል።`, "danger");
   }
-  $("ticketCodeInput").value = "";
 });
 
-setInterval(() => {
-  const leftMs = state.story.endsAt - Date.now();
-  const badge = $("countdownBadge");
-  if (leftMs <= 0) { badge.textContent = "ተጠናቅቋል"; badge.className = "countdown-pill danger"; return; }
-  const totalSec = Math.floor(leftMs / 1000);
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  badge.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-  badge.className = mins < 1 ? "countdown-pill danger" : mins < 5 ? "countdown-pill warn" : "countdown-pill";
-
-  if (totalSec <= 5 * 60 && totalSec > 4 * 60 && !state.story.alerted5) {
-    state.story.alerted5 = true; saveState(); notify("⏰ ጨዋታው ሊያልቅ 5 ደቂቃ ብቻ ቀርቷል!", "warn");
-  }
-  if (totalSec <= 60 && !state.story.alerted1) {
-    state.story.alerted1 = true; saveState(); notify("🚨 ጨዋታው ሊያልቅ 1 ደቂቃ ብቻ ቀርቷል!", "danger");
-  }
-}, 1000);
-
-$("btnStartTimer").addEventListener("click", () => {
-  const mins = Math.max(1, Number($("minutesDuration").value) || 6);
-  state.story.endsAt = Date.now() + mins * 60 * 1000;
-  state.story.alerted5 = false; state.story.alerted1 = false;
-  saveState();
-  notify(`⏱️ የቆጠራ ሰዓት ለ${mins} ደቂቃ ተጀምሯል።`, "info");
+$("btnSubmitProof").addEventListener("click", async () => {
+  const ticket = $("vTicket").value.trim();
+  const proof = $("vProof").value.trim();
+  if (!ticket || !proof) return alert("ቲኬት ቁጥር እና የደረሰኝ ሊንክ/ቁጥር ያስገቡ።");
+  const draw = getActiveDraw();
+  const bk = state.bookings.find((b) => b.drawId === draw.id && b.ticket === ticket && b.status !== "rejected");
+  if (!bk) return alert("በዚህ ዕጣ ውስጥ እንደዚህ ያለ ወረፋ አልተገኘም።");
+  bk.proof = proof;
+  await syncCloud();
+  renderBookings();
+  $("vTicket").value = "";
+  $("vProof").value = "";
+  notify(`📩 የ${ticket} ደረሰኝ ገብቷል። አድሚን ያረጋግጠዋል።`);
 });
 
-$("btnRecord").addEventListener("click", async () => {
+// Admin: Save Payment & Live Links
+$("btnSaveSettings").addEventListener("click", async () => {
+  state.payment = {
+    phone: $("cfgPhone").value.trim(),
+    telebirr: $("cfgTelebirr").value.trim(),
+    ebirr: $("cfgEbirr").value.trim(),
+    cbe: $("cfgCbe").value.trim()
+  };
+  state.liveLinks = {
+    telegram: $("cfgTg").value.trim(),
+    tiktok: $("cfgTt").value.trim(),
+    youtube: $("cfgYt").value.trim()
+  };
+  await syncCloud();
+  renderAll();
+  notify("የክፍያ እና የቀጥታ ሊንኮች ተቀምጠዋል ✅");
+});
+
+// Admin: Create or Edit Draw
+$("btnSaveDraw").addEventListener("click", async () => {
+  const id = $("drawEditId").value || "d-" + Date.now();
+  const item = {
+    id,
+    title: $("drawTitle").value.trim() || "አዲስ ዕጣ",
+    price: Number($("drawPrice").value) || 500,
+    totalTickets: Math.max(5, Math.min(200, Number($("drawTotal").value) || 30)),
+    prize1: Number($("drawP1").value) || 10000,
+    prize2: Number($("drawP2").value) || 3000,
+    prize3: Number($("drawP3").value) || 1000,
+    countdownEndsAt: null,
+    alerted5: false, alerted2: false, alerted1: false
+  };
+  const idx = state.draws.findIndex((d) => d.id === id);
+  if (idx >= 0) state.draws[idx] = { ...state.draws[idx], ...item };
+  else state.draws.unshift(item);
+  state.activeDrawId = id;
+  $("drawEditId").value = "";
+  await syncCloud();
+  renderAll();
+  notify(`ዕጣ ተቀምጧል: ${item.title}`);
+});
+
+$("btnStart5Min").addEventListener("click", async () => {
+  const draw = getActiveDraw();
+  draw.countdownEndsAt = Date.now() + 5 * 60 * 1000;
+  draw.alerted5 = false; draw.alerted2 = false; draw.alerted1 = false;
+  await syncCloud();
+  notify(`⏱️ ${draw.title} — 5 ደቂቃ ቆጠራ ተጀምሯል!`, "warn");
+});
+
+// Admin: Verify / Reject Bookings
+window.setBookingStatus = async (id, status) => {
+  const bk = state.bookings.find((b) => b.id === id);
+  if (!bk) return;
+  bk.status = status;
+  await syncCloud();
+  renderAll();
+  notify(`ቲኬት ${bk.ticket} — ${status === "verified" ? "ተረጋግጧል ✅" : "ተሰርዟል ❌"}`);
+};
+
+// Admin: Winners
+$("btnPublishWinners").addEventListener("click", async () => {
+  const draw = getActiveDraw();
+  const w1 = $("win1").value.trim();
+  const w2 = $("win2").value.trim();
+  const w3 = $("win3").value.trim();
+  if (!w1 && !w2 && !w3) return alert("ቢያንስ የአንድ ዕጣ ቲኬት ያስገቡ።");
+  state.winners.unshift({
+    drawTitle: draw.title,
+    w1, p1: draw.prize1,
+    w2, p2: draw.prize2,
+    w3, p3: draw.prize3,
+    time: new Date().toLocaleString()
+  });
+  await syncCloud();
+  renderWinners();
+  notify(`🏆 ${draw.title} አሸናፊዎች ይፋ ሆኑ!`, "warn");
+});
+
+// Voice Recorder
+$("btnRec").addEventListener("click", async () => {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    audioChunks = [];
+    chunks = [];
     mediaRecorder = new MediaRecorder(stream);
-    mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+    mediaRecorder.ondataavailable = (e) => chunks.push(e.data);
     mediaRecorder.onstop = () => {
-      recordedBlob = new Blob(audioChunks, { type: "audio/webm" });
+      recordedBlob = new Blob(chunks, { type: "audio/webm" });
       recordedUrl = URL.createObjectURL(recordedBlob);
-      $("voicePreview").src = recordedUrl;
-      $("voicePreview").style.display = "block";
-      $("recStatus").textContent = "ድምጽ ተቀርጿል ✅";
+      $("recAudio").src = recordedUrl;
+      $("recAudio").style.display = "block";
+      $("recLabel").textContent = "ተቀርጿል ✅";
       stream.getTracks().forEach((t) => t.stop());
     };
     mediaRecorder.start();
-    $("btnRecord").disabled = true; $("btnStop").disabled = false;
-    $("recStatus").textContent = "እየተቀረጸ ነው... 🔴";
+    $("btnRec").disabled = true; $("btnStop").disabled = false;
+    $("recLabel").textContent = "እየቀረጸ ነው...";
   } catch (_) {
-    alert("ማይክሮፎን ማግኘት አልተቻለም። HTTPS/localhost ያስፈልጋል");
+    alert("ማይክሮፎን አልተገኘም።");
   }
 });
 
 $("btnStop").addEventListener("click", () => {
   if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
-  $("btnRecord").disabled = false; $("btnStop").disabled = true;
+  $("btnRec").disabled = false; $("btnStop").disabled = true;
 });
 
-$("btnPublishNews").addEventListener("click", async () => {
-  const title = $("newsTitle").value.trim() || "የዕጣ ማሳወቂያ";
+$("btnSendNews").addEventListener("click", async () => {
+  const title = $("newsTitle").value.trim() || "ማሳወቂያ";
   const body = $("newsBody").value.trim();
-  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  let finalAudioUrl = recordedUrl;
-
+  let audioUrl = recordedUrl;
   if (USE_FIREBASE && storage && recordedBlob) {
-    const fileRef = storage.ref(storage.instance, `voice_notes/${Date.now()}.webm`);
-    await storage.uploadBytes(fileRef, recordedBlob);
-    finalAudioUrl = await storage.getDownloadURL(fileRef);
+    const ref = storage.ref(storage.instance, `voice/${Date.now()}.webm`);
+    await storage.uploadBytes(ref, recordedBlob);
+    audioUrl = await storage.getDownloadURL(ref);
   }
-
-  const post = { title, body, audioUrl: finalAudioUrl, time };
-  state.news.unshift(post); unreadNews += 1; $("newsUnread").textContent = String(unreadNews);
-  saveState(); renderNews();
-
-  if (USE_FIREBASE && db) {
-    await db.addDoc(db.collection(db.instance, "news"), { ...post, createdAt: db.serverTimestamp() });
-  }
-  notify(`📢 አዲስ ዜና: ${title}`, "info");
+  state.news.unshift({ title, body, audioUrl, time: nowTime() });
   $("newsTitle").value = ""; $("newsBody").value = "";
-  recordedBlob = null; recordedUrl = null; $("voicePreview").style.display = "none"; $("recStatus").textContent = "ዝግጁ";
+  recordedBlob = null; recordedUrl = null; $("recAudio").style.display = "none"; $("recLabel").textContent = "ዝግጁ";
+  await syncCloud();
+  renderNews();
+  notify(`📢 አዲስ ዜና: ${title}`);
 });
 
-$("btnAnnounceWinners").addEventListener("click", async () => {
-  const roundTitle = $("roundTitle").value.trim() || state.story.title;
-  const items = [];
-  for (const tier of [1, 2, 3]) {
-    const ticketCode = $(`w${tier}Ticket`).value.trim();
-    const amount = Number($(`w${tier}Amount`).value) || 0;
-    if (ticketCode && amount > 0) items.push({ tier, ticketCode, amount });
+// Countdown ticker
+setInterval(() => {
+  const draw = getActiveDraw();
+  const badge = $("countdownBadge");
+  if (!draw || !draw.countdownEndsAt) {
+    badge.textContent = "ቆጠራ: ዝግጁ";
+    badge.className = "countdown";
+    return;
   }
-  if (!items.length) return alert("ቢያንስ የአንድ ዕጣ ቲኬት ቁጥር ያስገቡ።");
-
-  const record = { roundTitle, publishedAt: new Date().toLocaleString(), items };
-  state.winners.unshift(record); saveState(); renderWinners();
-
-  if (USE_FIREBASE && db) {
-    await db.addDoc(db.collection(db.instance, "winners"), { ...record, createdAt: db.serverTimestamp() });
+  const remMs = draw.countdownEndsAt - Date.now();
+  if (remMs <= 0) {
+    badge.textContent = "00:00 — ዕጣ ወጣ!";
+    badge.className = "countdown danger";
+    return;
   }
-  notify(`🏆 ${roundTitle} ውጤት ይፋ ሆነ!`, "win");
-});
+  const sec = Math.floor(remMs / 1000);
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  badge.textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  badge.className = m < 1 ? "countdown danger" : m < 5 ? "countdown warn" : "countdown";
 
-$("btnClearAlerts").addEventListener("click", () => { state.alerts = []; saveState(); renderAlerts(); });
+  if (sec <= 300 && sec > 295 && !draw.alerted5) { draw.alerted5 = true; saveState(); notify("⏰ ዕጣው ሊወጣ 5 ደቂቃ ቀረው!", "warn"); }
+  if (sec <= 120 && sec > 115 && !draw.alerted2) { draw.alerted2 = true; saveState(); notify("⚡ 2 ደቂቃ ቀረው — ላይቭ ይግቡ!", "warn"); }
+  if (sec <= 60 && sec > 55 && !draw.alerted1) { draw.alerted1 = true; saveState(); notify("🚨 1 ደቂቃ ብቻ ቀረው!", "danger"); }
+}, 1000);
 
-function renderAll() {
-  const s = state.story;
-  $("storyTitle").textContent = s.title;
-  $("totalCount").textContent = s.totalTickets;
-  $("soldCount").textContent = s.soldTickets;
-  $("remainingCount").textContent = Math.max(0, s.totalTickets - s.soldTickets);
-  $("prize1Label").textContent = `${Number(s.prizes[1]).toLocaleString()} ብር`;
-  $("prize2Label").textContent = `${Number(s.prizes[2]).toLocaleString()} ብር`;
-  $("prize3Label").textContent = `${Number(s.prizes[3]).toLocaleString()} ብር`;
-  renderAlerts(); renderWinners(); renderNews();
+function renderLiveLinks() {
+  const setLink = (id, url) => {
+    const a = $(id);
+    const clean = (url || "").trim();
+    if (clean) { a.href = clean; a.classList.remove("disabled"); }
+    else { a.href = "#"; a.classList.add("disabled"); }
+  };
+  setLink("linkTg", state.liveLinks.telegram);
+  setLink("linkTt", state.liveLinks.tiktok);
+  setLink("linkYt", state.liveLinks.youtube);
+}
+
+function renderDraws() {
+  const box = $("drawChips");
+  box.innerHTML = "";
+  state.draws.forEach((d) => {
+    const b = document.createElement("button");
+    b.className = "draw-chip" + (d.id === state.activeDrawId ? " active" : "");
+    b.textContent = `${d.title} (${d.price} ብር)`;
+    b.addEventListener("click", () => { state.activeDrawId = d.id; selectedTicket = null; renderAll(); });
+    box.appendChild(b);
+  });
+
+  const draw = getActiveDraw();
+  const bks = drawBookings(draw.id);
+  const verified = bks.filter((b) => b.status === "verified").length;
+  const pending = bks.filter((b) => b.status === "pending").length;
+
+  $("drawTitleView").textContent = draw.title;
+  $("stPrice").textContent = `${draw.price.toLocaleString()} ብር`;
+  $("stTotal").textContent = draw.totalTickets;
+  $("stPending").textContent = pending;
+  $("stVerified").textContent = verified;
+  $("prizeSummary").textContent = `1ኛ: ${draw.prize1.toLocaleString()} · 2ኛ: ${draw.prize2.toLocaleString()} · 3ኛ: ${draw.prize3.toLocaleString()} ብር`;
+
+  const grid = $("ticketGrid");
+  grid.innerHTML = "";
+  for (let i = 1; i <= draw.totalTickets; i++) {
+    const code = "T-" + String(i).padStart(3, "0");
+    const bk = bks.find((x) => x.ticket === code && x.status !== "rejected");
+    const btn = document.createElement("button");
+    btn.textContent = code;
+    btn.className = "t-btn";
+    if (bk) {
+      btn.classList.add(bk.status);
+      btn.disabled = true;
+    } else {
+      if (selectedTicket === code) btn.classList.add("selected");
+      btn.addEventListener("click", () => { selectedTicket = code; renderDraws(); });
+    }
+    grid.appendChild(btn);
+  }
+
+  // Admin draw list
+  $("adminDrawList").innerHTML = state.draws.map((d) => `
+    <div class="pay-row">
+      <div><strong>${d.title}</strong> <span class="muted">(${d.price} ብር · ${d.totalTickets} ቲኬት)</span></div>
+      <button class="btn btn-ghost btn-sm" onclick="editDraw('${d.id}')">Edit</button>
+    </div>
+  `).join("");
+}
+
+window.editDraw = (id) => {
+  const d = state.draws.find((x) => x.id === id);
+  if (!d) return;
+  $("drawEditId").value = d.id;
+  $("drawTitle").value = d.title;
+  $("drawPrice").value = d.price;
+  $("drawTotal").value = d.totalTickets;
+  $("drawP1").value = d.prize1;
+  $("drawP2").value = d.prize2;
+  $("drawP3").value = d.prize3;
+  notify(`Editing ${d.title}`);
+};
+
+function renderPayment() {
+  $("payPhone").textContent = state.payment.phone || "-";
+  $("payTelebirr").textContent = state.payment.telebirr || "-";
+  $("payEbirr").textContent = state.payment.ebirr || "-";
+  $("payCbe").textContent = state.payment.cbe || "-";
+
+  $("cfgPhone").value = state.payment.phone || "";
+  $("cfgTelebirr").value = state.payment.telebirr || "";
+  $("cfgEbirr").value = state.payment.ebirr || "";
+  $("cfgCbe").value = state.payment.cbe || "";
+  $("cfgTg").value = state.liveLinks.telegram || "";
+  $("cfgTt").value = state.liveLinks.tiktok || "";
+  $("cfgYt").value = state.liveLinks.youtube || "";
+}
+
+function renderBookings() {
+  $("queueBody").innerHTML = state.bookings.map((b) => `
+    <tr>
+      <td><strong>${b.ticket}</strong></td>
+      <td>${b.drawTitle}</td>
+      <td>${b.name} (${b.phone})</td>
+      <td>${b.proof || "<span class='muted'>አልገባም</span>"}</td>
+      <td><span class="badge b-${b.status}">${b.status}</span></td>
+    </tr>
+  `).join("");
+
+  $("adminVerifyBody").innerHTML = state.bookings.map((b) => `
+    <tr>
+      <td><strong>${b.ticket}</strong></td>
+      <td>${b.name}<br><span class="muted">${b.phone}</span></td>
+      <td>${b.proof || "-"}</td>
+      <td><span class="badge b-${b.status}">${b.status}</span></td>
+      <td>
+        <button class="btn btn-teal btn-sm" onclick="setBookingStatus('${b.id}','verified')">Verify</button>
+        <button class="btn btn-danger btn-sm" onclick="setBookingStatus('${b.id}','rejected')">Reject</button>
+      </td>
+    </tr>
+  `).join("");
 }
 
 function renderAlerts() {
-  $("alertsFeed").innerHTML = state.alerts.map((a) => `<li class="${a.type}"><div>${a.message}</div><small>${a.time}</small></li>`).join("");
-}
-
-function renderWinners() {
-  $("winnersList").innerHTML = state.winners.map((round) => {
-    const tiersHtml = round.items.map((w) => `<div class="winner-tier prize-${w.tier}"><strong>${w.tier}ኛ ዕጣ</strong><div>ቲኬት: <b>${w.ticketCode}</b></div><div>${Number(w.amount).toLocaleString()} ብር</div></div>`).join("");
-    return `<article class="winner-round"><div class="news-meta"><strong>${round.roundTitle}</strong><span>${round.publishedAt}</span></div><div class="winner-grid">${tiersHtml}</div></article>`;
-  }).join("");
+  $("alertsList").innerHTML = state.alerts.map((a) => `
+    <li class="${a.type}"><div>${a.msg}</div><small>${a.time}</small></li>
+  `).join("");
 }
 
 function renderNews() {
   $("newsList").innerHTML = state.news.map((n) => `
-    <article class="news-card">
-      <div class="news-meta"><strong>${n.title}</strong><span>${n.time}</span></div>
+    <article class="news-item">
+      <div class="card-head"><strong>${n.title}</strong><span class="muted">${n.time}</span></div>
       ${n.body ? `<p>${n.body}</p>` : ""}
       ${n.audioUrl ? `<audio controls src="${n.audioUrl}"></audio>` : ""}
-    </article>`).join("");
+    </article>
+  `).join("");
+}
+
+function renderWinners() {
+  $("winnersList").innerHTML = state.winners.length ? state.winners.map((w) => `
+    <article class="winner-item">
+      <div class="card-head"><strong>${w.drawTitle}</strong><span class="muted">${w.time}</span></div>
+      <div>🥇 1ኛ: <b>${w.w1 || "-"}</b> (${Number(w.p1).toLocaleString()} ብር) · 🥈 2ኛ: <b>${w.w2 || "-"}</b> (${Number(w.p2).toLocaleString()} ብር) · 🥉 3ኛ: <b>${w.w3 || "-"}</b> (${Number(w.p3).toLocaleString()} ብር)</div>
+    </article>
+  `).join("") : `<p class="muted">ገና የተመዘገበ ውጤት የለም።</p>`;
+}
+
+function renderAll() {
+  renderLiveLinks();
+  renderDraws();
+  renderPayment();
+  renderBookings();
+  renderAlerts();
+  renderNews();
+  renderWinners();
 }
 
 renderAll();
-initFirebaseIfEnabled();
+initFirebase();
