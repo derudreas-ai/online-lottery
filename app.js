@@ -59,6 +59,20 @@ function openAdminModal() {
 }
 function closeAdminModal() { $("adminModal").classList.remove("open"); }
 
+function formatAuthError(err) {
+  const code = err?.code || "auth-error";
+  const map = {
+    "auth/invalid-credential": "ኢሜይል ወይም Password ትክክል አይደለም (ወይም በሌላ Project ተቀይሯል)",
+    "auth/wrong-password": "Password ትክክል አይደለም",
+    "auth/user-not-found": "ይህ ተጠቃሚ በFirebase Auth ውስጥ አልተገኘም",
+    "auth/too-many-requests": "ብዙ ሙከራ ስለተደረገ ለጊዜው ታግዷል፤ Incognito ይሞክሩ",
+    "auth/network-request-failed": "የኢንተርኔት ወይም Ad-Blocker ችግር አለ",
+    "auth/operation-not-allowed": "Email/Password sign-in በFirebase Console አልበራም",
+    "auth/invalid-api-key": "firebase-config.js ውስጥ API Key ትክክል አይደለም"
+  };
+  return `${map[code] || "መግቢያ አልተሳካም"} (${code})`;
+}
+
 $("btnOpenAdminLogin").addEventListener("click", openAdminModal);
 $("btnCloseModal").addEventListener("click", closeAdminModal);
 $("adminModal").addEventListener("click", (e) => { if (e.target === $("adminModal")) closeAdminModal(); });
@@ -86,42 +100,57 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
 
 async function initFirebase() {
   if (!USE_FIREBASE) { $("modePill").textContent = "● Offline"; return; }
-  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-  fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-  authModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+  if (!firebaseConfig?.apiKey || firebaseConfig.apiKey.startsWith("YOUR_")) {
+    $("modePill").textContent = "● Config Needed";
+    return;
+  }
 
-  const app = initializeApp(firebaseConfig);
-  db = fs.getFirestore(app);
-  auth = authModule.getAuth(app);
-  $("modePill").textContent = "● Live";
+  try {
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+    authModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
 
-  authModule.onAuthStateChanged(auth, (user) => {
-    const expected = (ADMIN_EMAIL || "").toLowerCase();
-    isAdmin = Boolean(user && (!expected || (user.email || "").toLowerCase() === expected));
-    currentEmail = user?.email || "";
-    updateAdminUI();
-    subscribePayments();
-  });
+    const app = initializeApp(firebaseConfig);
+    db = fs.getFirestore(app);
+    auth = authModule.getAuth(app);
 
-  fs.onSnapshot(fs.doc(db, "settings", "payment"), (snap) => {
-    if (snap.exists()) { settings = { ...settings, ...snap.data() }; renderSettings(); }
-  });
+    authModule.onAuthStateChanged(auth, (user) => {
+      const expected = (ADMIN_EMAIL || "").toLowerCase();
+      isAdmin = Boolean(user && (!expected || (user.email || "").toLowerCase() === expected));
+      currentEmail = user?.email || "";
+      updateAdminUI();
+      subscribePayments();
+    });
 
-  fs.onSnapshot(fs.collection(db, "pools"), (snap) => {
-    pools = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (!activePoolId && pools.length) activePoolId = pools[0].id;
-    renderPools();
-  });
+    const markLive = () => { $("modePill").textContent = "● Live"; };
 
-  fs.onSnapshot(fs.collection(db, "tickets"), (snap) => {
-    tickets = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.seq || 0) - (b.seq || 0));
-    renderTickets();
-  });
+    fs.onSnapshot(fs.doc(db, "settings", "payment"), (snap) => {
+      markLive();
+      if (snap.exists()) { settings = { ...settings, ...snap.data() }; renderSettings(); }
+    }, () => { $("modePill").textContent = "● Rules/Net Check"; });
 
-  fs.onSnapshot(fs.collection(db, "winners"), (snap) => {
-    winners = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    renderWinners();
-  });
+    fs.onSnapshot(fs.collection(db, "pools"), (snap) => {
+      markLive();
+      pools = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!activePoolId && pools.length) activePoolId = pools[0].id;
+      renderPools();
+    }, () => {});
+
+    fs.onSnapshot(fs.collection(db, "tickets"), (snap) => {
+      markLive();
+      tickets = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.seq || 0) - (b.seq || 0));
+      renderTickets();
+    }, () => {});
+
+    fs.onSnapshot(fs.collection(db, "winners"), (snap) => {
+      markLive();
+      winners = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderWinners();
+    }, () => {});
+  } catch (err) {
+    $("modePill").textContent = "● Init Error";
+    console.error("Firebase init failed:", err);
+  }
 }
 
 function subscribePayments() {
@@ -130,11 +159,17 @@ function subscribePayments() {
   unsubPayments = fs.onSnapshot(fs.collection(db, "ticket_payments"), (snap) => {
     payments = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     renderAdminVerify();
-  }, () => {});
+  }, (err) => {
+    console.warn("ticket_payments listener:", err?.code || err);
+  });
 }
 
 $("adminLoginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (!auth || !authModule) {
+    $("adminLoginError").textContent = "Firebase Auth ገና አልተጫነም (firebase-config.js ያረጋግጡ)።";
+    return;
+  }
   const email = $("adminEmailInput").value.trim();
   const password = $("adminPasswordInput").value;
   $("adminLoginError").textContent = "";
@@ -150,7 +185,19 @@ $("adminLoginForm").addEventListener("submit", async (e) => {
     switchPane("adminPane");
     toast("የአስተዳዳሪ መግቢያ ተሳክቷል ✅");
   } catch (err) {
-    $("adminLoginError").textContent = `መግቢያ አልተሳካም (${err.code || "auth-error"})`;
+    $("adminLoginError").textContent = formatAuthError(err);
+  }
+});
+
+$("btnResetPassword").addEventListener("click", async () => {
+  if (!auth || !authModule) return;
+  const email = ($("adminEmailInput").value || ADMIN_EMAIL || "").trim();
+  if (!email) return;
+  try {
+    await authModule.sendPasswordResetEmail(auth, email);
+    $("adminLoginError").textContent = `Reset email ወደ ${email} ተልኳል። Spam/Junk ንም ይመልከቱ።`;
+  } catch (err) {
+    $("adminLoginError").textContent = formatAuthError(err);
   }
 });
 
