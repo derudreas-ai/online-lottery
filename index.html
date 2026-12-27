@@ -18,6 +18,8 @@
       </div>
     </div>
     <div class="topbar-right">
+      <span id="adminSessionLabel" class="muted"></span>
+      <button id="btnAdminLogout" class="btn btn-ghost btn-sm" style="display:none;">ውጣ (Logout)</button>
       <button id="btnNotif" class="btn btn-teal">🔔 ማሳወቂያ አብራ</button>
       <span id="modePill" class="pill">● Demo Mode</span>
     </div>
@@ -39,7 +41,7 @@
       <button class="tab active" data-pane="playPane">🎟️ ዕጣ እና ቲኬት</button>
       <button class="tab" data-pane="newsPane">📰 ዜና እና ድምጽ</button>
       <button class="tab" data-pane="winnersPane">🏆 አሸናፊዎች</button>
-      <button class="tab" data-pane="adminPane">⚙️ አስተዳዳሪ (Admin)</button>
+      <button id="adminTabBtn" class="tab" data-pane="adminPane" style="display:none;">⚙️ አስተዳዳሪ (Admin)</button>
     </nav>
 
     <section id="playPane" class="pane active">
@@ -200,6 +202,21 @@
       </div>
     </section>
   </main>
+
+  <div id="adminModal" class="modal-backdrop" aria-hidden="true">
+    <div class="modal-card">
+      <div class="card-head">
+        <h3>🔐 የአስተዳዳሪ መግቢያ</h3>
+        <button id="btnCloseModal" type="button" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <form id="adminLoginForm" class="stack">
+        <input id="adminEmailInput" type="email" required placeholder="የአስተዳዳሪ Gmail" />
+        <input id="adminPasswordInput" type="password" required placeholder="Password" />
+        <p id="adminLoginError" class="error-text"></p>
+        <button type="submit" class="btn btn-primary">ግባ (Login)</button>
+      </form>
+    </div>
+  </div>
 
   <script type="module" src="app.js"></script>
   <script>
