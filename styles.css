@@ -1,0 +1,487 @@
+:root {
+  --primary: #6c3ce9;
+  --primary-deep: #4c1d95;
+  --accent: #00bfa6;
+  --accent-soft: #e6fffb;
+  --gold: #f59e0b;
+  --silver: #64748b;
+  --bronze: #ea580c;
+  --alert: #ef4444;
+  --bg: #f6f4ff;
+  --card: #ffffff;
+  --ink: #1e1b4b;
+  --muted: #64748b;
+  --border: #e2dcf8;
+  --shadow: 0 10px 28px rgba(108, 60, 233, 0.12);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(circle at top right, #ede9fe 0%, var(--bg) 45%, #ecfeff 100%);
+  color: var(--ink);
+  font-family: "Noto Sans Ethiopic", "Segoe UI", system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+.app-header {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  padding: 16px max(18px, calc((100% - 1140px) / 2));
+  background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+  border-bottom: 2px solid var(--border); position: sticky; top: 0; z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-logo {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  font-weight: 800; color: #fff; font-size: 1.1rem;
+  background: linear-gradient(135deg, var(--primary) 0%, #9333ea 55%, var(--accent) 100%);
+  box-shadow: 0 6px 16px rgba(108, 60, 233, 0.28);
+}
+.brand h1 {
+  margin: 0; font-size: 1.35rem;
+  background: linear-gradient(90deg, var(--primary), #9333ea, var(--accent));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.status-pill {
+  font-size: 0.78rem; font-weight: 700; color: #0f766e;
+  background: var(--accent-soft); border: 1px solid #99f6e4; padding: 5px 10px; border-radius: 999px;
+}
+
+.container { max-width: 1140px; margin: 20px auto; padding: 0 16px 40px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.tab {
+  border: 1.5px solid var(--border); background: #fff; color: var(--primary-deep);
+  padding: 10px 16px; border-radius: 12px; font-weight: 700; cursor: pointer; transition: all 0.18s ease;
+}
+.tab:hover { transform: translateY(-1px); border-color: var(--primary); }
+.tab.active {
+  background: linear-gradient(135deg, var(--primary) 0%, #7e22ce 100%);
+  color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(108, 60, 233, 0.25);
+}
+.badge-inline { background: #f43f5e; color: #fff; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; margin-left: 4px; }
+
+.tab-pane { display: none; }
+.tab-pane.active { display: block; animation: fadeIn 0.22s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+.grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+@media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); }
+.hero-card { border-top: 5px solid var(--primary); }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.card-head h2, .card-head h3 { margin: 0; }
+.muted { color: var(--muted); font-size: 0.82rem; }
+.hint { color: var(--muted); font-size: 0.8rem; margin: 10px 0 0; }
+
+.countdown-pill {
+  font-size: 1rem; font-weight: 800; padding: 6px 14px; border-radius: 999px;
+  background: #ede9fe; color: var(--primary-deep); font-variant-numeric: tabular-nums;
+}
+.countdown-pill.warn { background: #fef3c7; color: #b45309; }
+.countdown-pill.danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { transform: scale(1.04); } }
+
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.metric { background: linear-gradient(180deg, #faf8ff, #f3f0ff); border: 1px solid var(--border); border-radius: 14px; padding: 12px; text-align: center; }
+.metric small { display: block; color: var(--muted); font-size: 0.78rem; }
+.metric strong { display: block; font-size: 1.45rem; color: var(--primary-deep); margin-top: 4px; }
+
+.prize-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.prize-chip { flex: 1 1 140px; padding: 9px 12px; border-radius: 12px; font-size: 0.86rem; border: 1px solid var(--border); }
+.prize-1 { background: linear-gradient(90deg, #fffbeb, #fef3c7); border-color: #fcd34d; color: #92400e; }
+.prize-2 { background: linear-gradient(90deg, #f8fafc, #e2e8f0); border-color: #cbd5e1; color: #334155; }
+.prize-3 { background: linear-gradient(90deg, #fff7ed, #ffedd5); border-color: #fdba74; color: #9a3412; }
+
+.buy-row, .tier-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.buy-row input, .tier-row input { flex: 1 1 130px; }
+
+input, textarea {
+  width: 100%; border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; font: inherit; background: #fff; color: var(--ink); outline: none;
+}
+input:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(108, 60, 233, 0.14); }
+
+.composer { display: grid; gap: 10px; }
+.voice-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; background: var(--accent-soft); border: 1px solid #99f6e4; border-radius: 12px; }
+
+.btn { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, opacity 0.15s ease; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: linear-gradient(135deg, var(--primary) 0%, #7e22ce 100%); color: #fff; box-shadow: 0 6px 16px rgba(108, 60, 233, 0.25); }
+.btn-teal { background: linear-gradient(135deg, var(--accent) 0%, #0d9488 100%); color: #fff; }
+.btn-danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: #fff; }
+.btn-ghost { background: var(--bg); color: var(--primary-deep); padding: 6px 10px; font-size: 0.8rem; }
+
+.alerts-feed { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 310px; overflow-y: auto; }
+.alerts-feed li { background: #faf8ff; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; }
+.alerts-feed li.warn { border-left-color: var(--alert); background: #fef2f2; }
+.alerts-feed li.win { border-left-color: var(--gold); background: #fffbeb; }
+.alerts-feed small { display: block; color: var(--muted); margin-top: 3px; font-size: 0.75rem; }
+
+.winners-list, .news-list { display: grid; gap: 12px; }
+.winner-round, .news-card { border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 14px; padding: 14px; background: #fff; box-shadow: 0 4px 12px rgba(30, 27, 75, 0.05); }
+.winner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+.winner-tier { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); }
+.news-meta { display: flex; justify-content: space-between; align-items: center; color: var(--primary-deep); margin-bottom: 6px; }
+.news-meta span { font-size: 0.78rem; color: var(--muted); background: var(--bg); padding: 2px 8px; border-radius: 999px; }
+.news-card p { margin: 6px 0 10px; line-height: 1.55; }
+.news-card audio { width: 100%; height: 38px; margin-top: 6px; }
+
+.sep { border: 0; border-top: 1px dashed var(--border); margin: 18px 0; }
+.toast-container { position: fixed; bottom: 18px; right: 18px; display: grid; gap: 8px; z-index: 50; max-width: 340px; }
+.toast { background: var(--ink); color: #fff; padding: 12px 14px; border-radius: 12px; border-left: 5px solid var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22); font-size: 0.88rem; animation: slideIn 0.2s ease; }
+.toast.danger { border-left-color: var(--alert); }
+.toast.win { border-left-color: var(--gold); }
+@keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.app-footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 18px; }
+```[cite: 6]
+
+### 2. `firebase-config.js`
+```javascript
+export const USE_FIREBASE = false;
+
+export const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+```[cite: 5]
+
+### 3. `app.js`
+```javascript
+import { USE_FIREBASE, firebaseConfig } from "./firebase-config.js";
+
+const $ = (id) => document.getElementById(id);
+
+const DEFAULT_STATE = {
+  story: {
+    id: "round-1",
+    title: "ዙር #1 — ልዩ ዕጣ",
+    totalTickets: 30,
+    soldTickets: 22,
+    endsAt: Date.now() + 6 * 60 * 1000,
+    prizes: { 1: 10000, 2: 2000, 3: 1000 },
+    alerted5: false,
+    alerted1: false
+  },
+  alerts: [{ type: "info", message: "ወደ DS Story እንኳን በደህና መጡ!", time: new Date().toLocaleTimeString() }],
+  winners: [{
+    roundTitle: "ዙር #0 — የቀደመ ዕጣ",
+    publishedAt: "ዛሬ",
+    items: [
+      { tier: 1, ticketCode: "T-007", amount: 10000 },
+      { tier: 2, ticketCode: "T-019", amount: 2000 },
+      { tier: 3, ticketCode: "T-003", amount: 1000 }
+    ]
+  }],
+  news: [{
+    title: "እንኳን ወደ የዜና እና ድምጽ ማዕከል መጡ",
+    body: "እዚህ ጣውላ ወጣ፣ የ1ኛ/2ኛ/3ኛ ዕጣ ውጤቶች እና የድምጽ መልእክቶች ይለጠፋሉ።",
+    audioUrl: null,
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  }]
+};
+
+let state = loadState();
+let unreadNews = 0;
+let mediaRecorder = null;
+let audioChunks = [];
+let recordedBlob = null;
+let recordedUrl = null;
+let db = null;
+let storage = null;
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem("ds_story_state_v2");
+    if (saved) return JSON.parse(saved);
+  } catch (_) {}
+  return structuredClone(DEFAULT_STATE);
+}
+
+function saveState() {
+  try { localStorage.setItem("ds_story_state_v2", JSON.stringify(state)); } catch (_) {}
+}
+
+async function initFirebaseIfEnabled() {
+  if (!USE_FIREBASE) {
+    $("liveStatus").textContent = "● Demo Mode (Local)";
+    return;
+  }
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const firestore = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const fstorage = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
+
+  const app = initializeApp(firebaseConfig);
+  db = { ...firestore, instance: firestore.getFirestore(app) };
+  storage = { ...fstorage, instance: fstorage.getStorage(app) };
+  $("liveStatus").textContent = "● Firebase Live";
+
+  db.onSnapshot(db.doc(db.instance, "stories", "active"), (snap) => {
+    if (snap.exists()) { state.story = { ...state.story, ...snap.data() }; renderAll(); }
+  });
+  db.onSnapshot(db.query(db.collection(db.instance, "news"), db.orderBy("createdAt", "desc")), (snap) => {
+    state.news = snap.docs.map((d) => d.data()); renderNews();
+  });
+  db.onSnapshot(db.query(db.collection(db.instance, "winners"), db.orderBy("createdAt", "desc")), (snap) => {
+    state.winners = snap.docs.map((d) => d.data()); renderWinners();
+  });
+}
+
+function notify(message, type = "info") {
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  state.alerts.unshift({ type, message, time });
+  if (state.alerts.length > 30) state.alerts.pop();
+  saveState();
+  renderAlerts();
+
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  $("toastContainer").appendChild(toast);
+  setTimeout(() => toast.remove(), 5000);
+
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("DS Story", { body: message });
+  }
+}
+
+$("btnEnableNotif").addEventListener("click", async () => {
+  if (!("Notification" in window)) return alert("ይህ ብራውዘር ማሳወቂያን አይደግፍም።");
+  const perm = await Notification.requestPermission();
+  if (perm === "granted") notify("የብራውዘር ማሳወቂያ በርቷል! ✅");
+});
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    $(btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "newsTab") { unreadNews = 0; $("newsUnread").textContent = "0"; }
+  });
+});
+
+$("btnBuyTicket").addEventListener("click", async () => {
+  const remaining = Math.max(0, state.story.totalTickets - state.story.soldTickets);
+  if (remaining <= 0) return notify("ሁሉም ቲኬቶች ተሽጠው አልቀዋል!", "danger");
+
+  const buyer = $("buyerName").value.trim() || "ተሳታፊ";
+  const code = $("ticketCodeInput").value.trim() || `T-${String(state.story.soldTickets + 1).padStart(3, "0")}`;
+  state.story.soldTickets += 1;
+  const newRemaining = Math.max(0, state.story.totalTickets - state.story.soldTickets);
+  saveState();
+  renderAll();
+
+  const msg = `🎟️ ቲኬት ${code} (${buyer}) ተቆርጧል — ${newRemaining} ቲኬት ቀርቷል።`;
+  notify(msg, newRemaining <= 2 ? "danger" : "info");
+
+  if (USE_FIREBASE && db) {
+    await db.setDoc(db.doc(db.instance, "stories", "active"), { soldTickets: state.story.soldTickets }, { merge: true });
+    await db.addDoc(db.collection(db.instance, "alerts"), { type: "TICKET_SOLD", message: msg, remaining: newRemaining, createdAt: db.serverTimestamp() });
+  }
+  $("ticketCodeInput").value = "";
+});
+
+setInterval(() => {
+  const leftMs = state.story.endsAt - Date.now();
+  const badge = $("countdownBadge");
+  if (leftMs <= 0) { badge.textContent = "ተጠናቅቋል"; badge.className = "countdown-pill danger"; return; }
+  const totalSec = Math.floor(leftMs / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  badge.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  badge.className = mins < 1 ? "countdown-pill danger" : mins < 5 ? "countdown-pill warn" : "countdown-pill";
+
+  if (totalSec <= 5 * 60 && totalSec > 4 * 60 && !state.story.alerted5) {
+    state.story.alerted5 = true; saveState(); notify("⏰ ጨዋታው ሊያልቅ 5 ደቂቃ ብቻ ቀርቷል!", "warn");
+  }
+  if (totalSec <= 60 && !state.story.alerted1) {
+    state.story.alerted1 = true; saveState(); notify("🚨 ጨዋታው ሊያልቅ 1 ደቂቃ ብቻ ቀርቷል!", "danger");
+  }
+}, 1000);
+
+$("btnStartTimer").addEventListener("click", () => {
+  const mins = Math.max(1, Number($("minutesDuration").value) || 6);
+  state.story.endsAt = Date.now() + mins * 60 * 1000;
+  state.story.alerted5 = false; state.story.alerted1 = false;
+  saveState();
+  notify(`⏱️ የቆጠራ ሰዓት ለ${mins} ደቂቃ ተጀምሯል።`, "info");
+});
+
+$("btnRecord").addEventListener("click", async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+    mediaRecorder.onstop = () => {
+      recordedBlob = new Blob(audioChunks, { type: "audio/webm" });
+      recordedUrl = URL.createObjectURL(recordedBlob);
+      $("voicePreview").src = recordedUrl;
+      $("voicePreview").style.display = "block";
+      $("recStatus").textContent = "ድምጽ ተቀርጿል ✅";
+      stream.getTracks().forEach((t) => t.stop());
+    };
+    mediaRecorder.start();
+    $("btnRecord").disabled = true; $("btnStop").disabled = false;
+    $("recStatus").textContent = "እየተቀረጸ ነው... 🔴";
+  } catch (_) {
+    alert("ማይክሮፎን ማግኘት አልተቻለም። HTTPS/localhost ያስፈልጋል");
+  }
+});
+
+$("btnStop").addEventListener("click", () => {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+  $("btnRecord").disabled = false; $("btnStop").disabled = true;
+});
+
+$("btnPublishNews").addEventListener("click", async () => {
+  const title = $("newsTitle").value.trim() || "የዕጣ ማሳወቂያ";
+  const body = $("newsBody").value.trim();
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  let finalAudioUrl = recordedUrl;
+
+  if (USE_FIREBASE && storage && recordedBlob) {
+    const fileRef = storage.ref(storage.instance, `voice_notes/${Date.now()}.webm`);
+    await storage.uploadBytes(fileRef, recordedBlob);
+    finalAudioUrl = await storage.getDownloadURL(fileRef);
+  }
+
+  const post = { title, body, audioUrl: finalAudioUrl, time };
+  state.news.unshift(post); unreadNews += 1; $("newsUnread").textContent = String(unreadNews);
+  saveState(); renderNews();
+
+  if (USE_FIREBASE && db) {
+    await db.addDoc(db.collection(db.instance, "news"), { ...post, createdAt: db.serverTimestamp() });
+  }
+  notify(`📢 አዲስ ዜና: ${title}`, "info");
+  $("newsTitle").value = ""; $("newsBody").value = "";
+  recordedBlob = null; recordedUrl = null; $("voicePreview").style.display = "none"; $("recStatus").textContent = "ዝግጁ";
+});
+
+$("btnAnnounceWinners").addEventListener("click", async () => {
+  const roundTitle = $("roundTitle").value.trim() || state.story.title;
+  const items = [];
+  for (const tier of [1, 2, 3]) {
+    const ticketCode = $(`w${tier}Ticket`).value.trim();
+    const amount = Number($(`w${tier}Amount`).value) || 0;
+    if (ticketCode && amount > 0) items.push({ tier, ticketCode, amount });
+  }
+  if (!items.length) return alert("ቢያንስ የአንድ ዕጣ ቲኬት ቁጥር ያስገቡ።");
+
+  const record = { roundTitle, publishedAt: new Date().toLocaleString(), items };
+  state.winners.unshift(record); saveState(); renderWinners();
+
+  if (USE_FIREBASE && db) {
+    await db.addDoc(db.collection(db.instance, "winners"), { ...record, createdAt: db.serverTimestamp() });
+  }
+  notify(`🏆 ${roundTitle} ውጤት ይፋ ሆነ!`, "win");
+});
+
+$("btnClearAlerts").addEventListener("click", () => { state.alerts = []; saveState(); renderAlerts(); });
+
+function renderAll() {
+  const s = state.story;
+  $("storyTitle").textContent = s.title;
+  $("totalCount").textContent = s.totalTickets;
+  $("soldCount").textContent = s.soldTickets;
+  $("remainingCount").textContent = Math.max(0, s.totalTickets - s.soldTickets);
+  $("prize1Label").textContent = `${Number(s.prizes[1]).toLocaleString()} ብር`;
+  $("prize2Label").textContent = `${Number(s.prizes[2]).toLocaleString()} ብር`;
+  $("prize3Label").textContent = `${Number(s.prizes[3]).toLocaleString()} ብር`;
+  renderAlerts(); renderWinners(); renderNews();
+}
+
+function renderAlerts() {
+  $("alertsFeed").innerHTML = state.alerts.map((a) => `<li class="${a.type}"><div>${a.message}</div><small>${a.time}</small></li>`).join("");
+}
+
+function renderWinners() {
+  $("winnersList").innerHTML = state.winners.map((round) => {
+    const tiersHtml = round.items.map((w) => `<div class="winner-tier prize-${w.tier}"><strong>${w.tier}ኛ ዕጣ</strong><div>ቲኬት: <b>${w.ticketCode}</b></div><div>${Number(w.amount).toLocaleString()} ብር</div></div>`).join("");
+    return `<article class="winner-round"><div class="news-meta"><strong>${round.roundTitle}</strong><span>${round.publishedAt}</span></div><div class="winner-grid">${tiersHtml}</div></article>`;
+  }).join("");
+}
+
+function renderNews() {
+  $("newsList").innerHTML = state.news.map((n) => `
+    <article class="news-card">
+      <div class="news-meta"><strong>${n.title}</strong><span>${n.time}</span></div>
+      ${n.body ? `<p>${n.body}</p>` : ""}
+      ${n.audioUrl ? `<audio controls src="${n.audioUrl}"></audio>` : ""}
+    </article>`).join("");
+}
+
+renderAll();
+initFirebaseIfEnabled();
+```[cite: 4]
+
+### 4. `manifest.json`
+```json
+{
+  "name": "DS Story — ዕጣ፣ የዜና እና የድምጽ ማዕከል",
+  "short_name": "DS Story",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ff",
+  "theme_color": "#6c3ce9",
+  "description": "የቀጥታ ቲኬት ማሳወቂያ፣ የ5/1 ደቂቃ ቆጠራ፣ የ3-ደረጃ ሽልማት፣ የዜና እና የድምጽ ማዕከል",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+```[cite: 3]
+
+### 5. `sw.js`
+```javascript
+const CACHE_NAME = "ds-story-cache-v2";
+const CORE_ASSETS = [  "./",  "./index.html",  "./styles.css",  "./app.js",  "./firebase-config.js",  "./manifest.json"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
+});
+```[cite: 2]
