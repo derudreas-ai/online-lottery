@@ -19,8 +19,9 @@
     </div>
     <div class="topbar-right">
       <span id="adminSessionLabel" class="muted"></span>
-      <button id="btnAdminLogout" class="btn btn-ghost btn-sm" style="display:none;">ውጣ (Logout)</button>
-      <button id="btnNotif" class="btn btn-teal">🔔 ማሳወቂያ አብራ</button>
+      <button id="btnOpenAdminLogin" type="button" class="btn btn-ghost btn-sm">🔐 Admin Login</button>
+      <button id="btnAdminLogout" type="button" class="btn btn-danger btn-sm" style="display:none;">ውጣ (Logout)</button>
+      <button id="btnNotif" type="button" class="btn btn-teal">🔔 ማሳወቂያ አብራ</button>
       <span id="modePill" class="pill">● Demo Mode</span>
     </div>
   </header>
@@ -70,7 +71,7 @@
                 <input id="pName" type="text" placeholder="ሙሉ ስም" />
                 <input id="pPhone" type="tel" placeholder="ስልክ ቁጥር (09...)" />
               </div>
-              <button id="btnBook" class="btn btn-primary">🎟️ የተመረጠውን ቲኬት ያዝ (Queue)</button>
+              <button id="btnBook" type="button" class="btn btn-primary">🎟️ የተመረጠውን ቲኬት ያዝ (Queue)</button>
             </div>
           </div>
         </div>
@@ -79,16 +80,16 @@
           <div class="card">
             <h3>2️⃣ የክፍያ መረጃ (Copy & Pay)</h3>
             <div class="pay-box">
-              <div class="pay-row"><span>ስልክ: <strong id="payPhone">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payPhone">Copy</button></div>
-              <div class="pay-row"><span>Telebirr: <strong id="payTelebirr">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payTelebirr">Copy</button></div>
-              <div class="pay-row"><span>eBirr: <strong id="payEbirr">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payEbirr">Copy</button></div>
-              <div class="pay-row"><span>CBE Account: <strong id="payCbe">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payCbe">Copy</button></div>
+              <div class="pay-row"><span>ስልክ: <strong id="payPhone">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payPhone">Copy</button></div>
+              <div class="pay-row"><span>Telebirr: <strong id="payTelebirr">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payTelebirr">Copy</button></div>
+              <div class="pay-row"><span>eBirr: <strong id="payEbirr">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payEbirr">Copy</button></div>
+              <div class="pay-row"><span>CBE Account: <strong id="payCbe">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payCbe">Copy</button></div>
             </div>
             <h3>3️⃣ የደረሰኝ ሊንክ / ቁጥር ያስገቡ (Verify)</h3>
             <div class="stack">
               <input id="vTicket" type="text" placeholder="ቲኬት ቁጥር (ለምሳሌ: T-001)" />
               <input id="vProof" type="text" placeholder="የደረሰኝ ሊንክ ወይም Transaction ID" />
-              <button id="btnSubmitProof" class="btn btn-teal">✅ ደረሰኝ ላክ (ለማረጋገጫ)</button>
+              <button id="btnSubmitProof" type="button" class="btn btn-teal">✅ ደረሰኝ ላክ (ለማረጋገጫ)</button>
             </div>
           </div>
 
@@ -136,12 +137,16 @@
             <input id="cfgTg" type="url" placeholder="Telegram Group Link (https://t.me/...)" />
             <input id="cfgTt" type="url" placeholder="TikTok Live Link (https://www.tiktok.com/...)" />
             <input id="cfgYt" type="url" placeholder="YouTube Live Link (https://youtube.com/...)" />
-            <button id="btnSaveSettings" class="btn btn-primary">💾 አስቀምጥ</button>
+            <button id="btnSaveSettings" type="button" class="btn btn-primary">💾 አስቀምጥ</button>
           </div>
         </div>
 
         <div class="card">
-          <h3>🎰 የዕጣ ዓይነት ፍጠር / አስተካክል</h3>
+          <div class="card-head">
+            <h3>🎰 የዕጣ ዓይነት ፍጠር / አስተካክል</h3>
+            <button id="btnClearDrawForm" type="button" class="btn btn-ghost btn-sm">አዲስ ዕጣ ቅጽ</button>
+          </div>
+          <p id="drawLockNotice" class="muted"></p>
           <div class="stack">
             <input id="drawEditId" type="hidden" />
             <input id="drawTitle" type="text" placeholder="የዕጣ ስም (ለምሳሌ: 1,000 ብር ዕጣ)" />
@@ -155,8 +160,8 @@
               <input id="drawP3" type="number" placeholder="3ኛ ዕጣ (ብር)" />
             </div>
             <div class="row">
-              <button id="btnSaveDraw" class="btn btn-primary">🎰 ዕጣ አስቀምጥ</button>
-              <button id="btnStart5Min" class="btn btn-gold">⏱️ 5 ደቂቃ ቆጠራ አስጀምር</button>
+              <button id="btnSaveDraw" type="button" class="btn btn-primary">🎰 ዕጣ አስቀምጥ</button>
+              <button id="btnStart5Min" type="button" class="btn btn-gold">⏱️ 5 ደቂቃ ቆጠራ አስጀምር</button>
             </div>
           </div>
           <hr />
@@ -168,7 +173,7 @@
         <h3>✅ የክፍያ ማረጋገጫ (Admin Verify)</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ደረሰኝ</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
+            <thead><tr><th>ቲኬት</th><th>ዕጣ</th><th>ተሳታፊ</th><th>ደረሰኝ</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
             <tbody id="adminVerifyBody"></tbody>
           </table>
         </div>
@@ -181,7 +186,7 @@
             <input id="win1" type="text" placeholder="1ኛ ዕጣ ቲኬት (T-001)" />
             <input id="win2" type="text" placeholder="2ኛ ዕጣ ቲኬት (T-004)" />
             <input id="win3" type="text" placeholder="3ኛ ዕጣ ቲኬት (T-012)" />
-            <button id="btnPublishWinners" class="btn btn-gold">🏆 ውጤት አስተላልፍ</button>
+            <button id="btnPublishWinners" type="button" class="btn btn-gold">🏆 ውጤት አስተላልፍ</button>
           </div>
         </div>
 
@@ -196,7 +201,7 @@
               <span id="recLabel" class="muted">ዝግጁ</span>
             </div>
             <audio id="recAudio" controls style="display:none; width:100%;"></audio>
-            <button id="btnSendNews" class="btn btn-primary">📢 ልቀቅ</button>
+            <button id="btnSendNews" type="button" class="btn btn-primary">📢 ልቀቅ</button>
           </div>
         </div>
       </div>
