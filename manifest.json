@@ -1,12 +1,12 @@
 {
-  "name": "DS Story — ዕጣ፣ የዜና እና የድምጽ ማዕከል",
-  "short_name": "DS Story",
+  "name": "DS Draw — የቀጥታ ኦንላይን ሎተሪ",
+  "short_name": "DS Draw",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f4ff",
-  "theme_color": "#6c3ce9",
-  "description": "የቀጥታ ቲኬት ማሳወቂያ፣ የ5/1 ደቂቃ ቆጠራ፣ የ3-ደረጃ ሽልማት፣ የዜና እና የድምጽ ማዕከል",
+  "background_color": "#f5f3ff",
+  "theme_color": "#5b21b6",
+  "description": "የዕጣ መረጣ፣ የቲኬት ጀነሬተር፣ የክፍያ ማረጋገጫ፣ ራስ-ሰር 5 ደቂቃ ቆጠራ፣ የቀጥታ ሊንኮች እና የድምጽ ዜና",
   "icons": [
     {
       "src": "icons/icon-192.png",
