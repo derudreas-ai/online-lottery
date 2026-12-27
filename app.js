@@ -1,7 +1,7 @@
-import { USE_FIREBASE, ADMIN_EMAIL, DEMO_ADMIN_CREDENTIALS, firebaseConfig } from "./firebase-config.js";
+import { USE_FIREBASE, ADMIN_EMAIL, firebaseConfig } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
-const STORAGE_KEY = "ds_draw_state_v2";
+const STORAGE_KEY = "ds_draw_state_v3";
 
 const DEFAULT_STATE = {
   payment: { phone: "0911000000", telebirr: "0911000000", ebirr: "0911000000", cbe: "1000000000000" },
@@ -29,6 +29,7 @@ let auth = null;
 let authModule = null;
 let isAdminAuthenticated = false;
 let currentAdminEmail = "";
+let isWritingCloud = false;
 
 function nowTime() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -54,11 +55,23 @@ function requireAdmin() {
   return true;
 }
 
+function isDrawLocked(drawId) {
+  return state.bookings.some((b) => b.drawId === drawId && b.status === "verified");
+}
+
+function setDrawFormLocked(locked) {
+  ["drawTitle", "drawPrice", "drawTotal", "drawP1", "drawP2", "drawP3", "btnSaveDraw"].forEach((id) => {
+    const el = $(id);
+    if (el) el.disabled = locked;
+  });
+  $("drawLockNotice").textContent = locked
+    ? "🔒 ይህ ዕጣ የተረጋገጠ (verified) ክፍያ ስላለው ዋጋ፣ ብዛት፣ ርዕስ ወይም ሽልማት መቀየር አይቻልም።"
+    : "✏️ ይህ ዕጣ ገና የተረጋገጠ ክፍያ የለውም — ማስተካከል ይቻላል።";
+}
+
 async function initFirebase() {
   if (!USE_FIREBASE) {
     $("modePill").textContent = "● Demo Mode";
-    isAdminAuthenticated = sessionStorage.getItem("ds_demo_admin") === "1";
-    currentAdminEmail = isAdminAuthenticated ? DEMO_ADMIN_CREDENTIALS.email : "";
     updateAdminVisibility();
     return;
   }
@@ -83,47 +96,55 @@ async function initFirebase() {
   });
 
   db.onSnapshot(db.doc(db.instance, "ds_draw", "main"), (snap) => {
-    if (!snap.exists()) return;
-    state = { ...state, ...snap.data() };
+    if (!snap.exists() || isWritingCloud) return;
+    const remote = snap.data();
+    state = { ...structuredClone(DEFAULT_STATE), ...remote };
     saveState();
     renderAll();
+  }, (err) => {
+    console.error("Firestore read error:", err);
   });
 }
 
 function updateAdminVisibility() {
   const tabBtn = $("adminTabBtn");
+  const openBtn = $("btnOpenAdminLogin");
   const logoutBtn = $("btnAdminLogout");
   const badge = $("adminSessionLabel");
 
   if (isAdminAuthenticated) {
     tabBtn.style.display = "inline-block";
+    openBtn.style.display = "none";
     logoutBtn.style.display = "inline-block";
     badge.textContent = `Admin: ${currentAdminEmail}`;
   } else {
     tabBtn.style.display = "none";
+    openBtn.style.display = "inline-block";
     logoutBtn.style.display = "none";
     badge.textContent = "";
-    if ($("adminPane").classList.contains("active")) {
-      switchPane("playPane");
-    }
+    if ($("adminPane").classList.contains("active")) switchPane("playPane");
   }
 }
 
 function openAdminModal() {
   $("adminLoginError").textContent = "";
-  $("adminEmailInput").value = "";
+  $("adminEmailInput").value = (ADMIN_EMAIL || "").trim();
   $("adminPasswordInput").value = "";
   $("adminModal").classList.add("open");
-  $("adminEmailInput").focus();
+  $("adminPasswordInput").focus();
 }
 
 function closeAdminModal() {
   $("adminModal").classList.remove("open");
 }
 
+$("btnOpenAdminLogin").addEventListener("click", openAdminModal);
 $("btnCloseModal").addEventListener("click", closeAdminModal);
 $("adminModal").addEventListener("click", (e) => {
   if (e.target === $("adminModal")) closeAdminModal();
+});
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#admin" && !isAdminAuthenticated) openAdminModal();
 });
 
 $("adminLoginForm").addEventListener("submit", async (e) => {
@@ -133,20 +154,7 @@ $("adminLoginForm").addEventListener("submit", async (e) => {
   $("adminLoginError").textContent = "";
 
   if (!USE_FIREBASE) {
-    if (
-      email.toLowerCase() === DEMO_ADMIN_CREDENTIALS.email.toLowerCase() &&
-      password === DEMO_ADMIN_CREDENTIALS.password
-    ) {
-      isAdminAuthenticated = true;
-      currentAdminEmail = email;
-      sessionStorage.setItem("ds_demo_admin", "1");
-      updateAdminVisibility();
-      closeAdminModal();
-      switchPane("adminPane");
-      notify("የአስተዳዳሪ መግቢያ ተሳክቷል ✅");
-    } else {
-      $("adminLoginError").textContent = "የተሳሳተ Demo Gmail ወይም Password።";
-    }
+    $("adminLoginError").textContent = "በFirebase Live ሁነታ ብቻ የአድሚን መግቢያ ይፈቀዳል። firebase-config.js ውስጥ USE_FIREBASE = true ያድርጉ።";
     return;
   }
 
@@ -164,18 +172,15 @@ $("adminLoginForm").addEventListener("submit", async (e) => {
     closeAdminModal();
     switchPane("adminPane");
     notify("የአስተዳዳሪ መግቢያ ተሳክቷል ✅");
-  } catch (_) {
-    $("adminLoginError").textContent = "መግቢያ አልተሳካም። Gmail እና Password ያረጋግጡ።";
+  } catch (err) {
+    $("adminLoginError").textContent = `መግቢያ አልተሳካም (${err.code || "auth-error"})።`;
   }
 });
 
 $("btnAdminLogout").addEventListener("click", async () => {
-  if (USE_FIREBASE && auth && authModule) {
-    await authModule.signOut(auth);
-  }
+  if (USE_FIREBASE && auth && authModule) await authModule.signOut(auth);
   isAdminAuthenticated = false;
   currentAdminEmail = "";
-  sessionStorage.removeItem("ds_demo_admin");
   updateAdminVisibility();
   switchPane("playPane");
   notify("ከአስተዳዳሪ ወጥተዋል።");
@@ -188,8 +193,15 @@ function switchPane(paneId) {
 
 async function syncCloud() {
   saveState();
-  if (USE_FIREBASE && db && isAdminAuthenticated) {
+  if (!USE_FIREBASE || !db || !isAdminAuthenticated) return;
+  isWritingCloud = true;
+  try {
     await db.setDoc(db.doc(db.instance, "ds_draw", "main"), state, { merge: true });
+  } catch (err) {
+    console.error("Firestore write error:", err);
+    notify(`Cloud ማስቀመጥ አልተሳካም: ${err.code || err.message}`, "danger");
+  } finally {
+    isWritingCloud = false;
   }
 }
 
@@ -239,7 +251,7 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
   });
 });
 
-$("btnBook").addEventListener("click", async () => {
+$("btnBook").addEventListener("click", () => {
   const draw = getActiveDraw();
   if (!draw) return;
   const name = $("pName").value.trim();
@@ -279,7 +291,7 @@ $("btnBook").addEventListener("click", async () => {
   }
 });
 
-$("btnSubmitProof").addEventListener("click", async () => {
+$("btnSubmitProof").addEventListener("click", () => {
   const ticket = $("vTicket").value.trim();
   const proof = $("vProof").value.trim();
   if (!ticket || !proof) return alert("ቲኬት ቁጥር እና የደረሰኝ ሊንክ/ቁጥር ያስገቡ።");
@@ -312,17 +324,34 @@ $("btnSaveSettings").addEventListener("click", async () => {
   notify("የክፍያ እና የቀጥታ ሊንኮች ተቀምጠዋል ✅");
 });
 
+$("btnClearDrawForm").addEventListener("click", () => {
+  if (!requireAdmin()) return;
+  $("drawEditId").value = "";
+  $("drawTitle").value = "";
+  $("drawPrice").value = "";
+  $("drawTotal").value = "";
+  $("drawP1").value = "";
+  $("drawP2").value = "";
+  $("drawP3").value = "";
+  setDrawFormLocked(false);
+});
+
 $("btnSaveDraw").addEventListener("click", async () => {
   if (!requireAdmin()) return;
-  const id = $("drawEditId").value || "d-" + Date.now();
+  const editId = $("drawEditId").value.trim();
+  if (editId && isDrawLocked(editId)) {
+    alert("🔒 ይህ ዕጣ የተረጋገጠ (verified) ክፍያ ስላለው መቀየር አይቻልም።");
+    return;
+  }
+  const id = editId || "d-" + Date.now();
   const item = {
     id,
     title: $("drawTitle").value.trim() || "አዲስ ዕጣ",
-    price: Number($("drawPrice").value) || 500,
+    price: Math.max(1, Number($("drawPrice").value) || 500),
     totalTickets: Math.max(5, Math.min(200, Number($("drawTotal").value) || 30)),
-    prize1: Number($("drawP1").value) || 10000,
-    prize2: Number($("drawP2").value) || 3000,
-    prize3: Number($("drawP3").value) || 1000,
+    prize1: Math.max(0, Number($("drawP1").value) || 10000),
+    prize2: Math.max(0, Number($("drawP2").value) || 3000),
+    prize3: Math.max(0, Number($("drawP3").value) || 1000),
     countdownEndsAt: null,
     alerted5: false, alerted2: false, alerted1: false
   };
@@ -349,6 +378,10 @@ window.setBookingStatus = async (id, status) => {
   if (!requireAdmin()) return;
   const bk = state.bookings.find((b) => b.id === id);
   if (!bk) return;
+  if (bk.status === "verified" && status === "rejected") {
+    const ok = confirm(`⚠️ ቲኬት ${bk.ticket} ቀድሞ Verified ሆኗል። እርግጠኛ ነዎት መሰረዝ ይፈልጋሉ?`);
+    if (!ok) return;
+  }
   bk.status = status;
   await syncCloud();
   renderAll();
@@ -498,18 +531,29 @@ function renderDraws() {
     grid.appendChild(btn);
   }
 
-  $("adminDrawList").innerHTML = state.draws.map((d) => `
-    <div class="pay-row">
-      <div><strong>${d.title}</strong> <span class="muted">(${d.price} ብር · ${d.totalTickets} ቲኬት)</span></div>
-      <button class="btn btn-ghost btn-sm" onclick="editDraw('${d.id}')">Edit</button>
-    </div>
-  `).join("");
+  $("adminDrawList").innerHTML = state.draws.map((d) => {
+    const locked = isDrawLocked(d.id);
+    return `
+      <div class="pay-row">
+        <div>
+          <strong>${d.title}</strong>
+          <span class="muted">(${d.price} ብር · ${d.totalTickets} ቲኬት)</span>
+          ${locked ? '<span class="badge b-verified">🔒 Locked</span>' : ""}
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="editDraw('${d.id}')">${locked ? "View" : "Edit"}</button>
+      </div>
+    `;
+  }).join("");
+
+  const currentEditId = $("drawEditId").value;
+  setDrawFormLocked(currentEditId ? isDrawLocked(currentEditId) : false);
 }
 
 window.editDraw = (id) => {
   if (!requireAdmin()) return;
   const d = state.draws.find((x) => x.id === id);
   if (!d) return;
+  const locked = isDrawLocked(d.id);
   $("drawEditId").value = d.id;
   $("drawTitle").value = d.title;
   $("drawPrice").value = d.price;
@@ -517,7 +561,8 @@ window.editDraw = (id) => {
   $("drawP1").value = d.prize1;
   $("drawP2").value = d.prize2;
   $("drawP3").value = d.prize3;
-  notify(`Editing ${d.title}`);
+  setDrawFormLocked(locked);
+  notify(locked ? `${d.title} የተረጋገጠ ክፍያ ስላለው ተቆልፏል 🔒` : `Editing ${d.title}`);
 };
 
 function renderPayment() {
@@ -549,6 +594,7 @@ function renderBookings() {
   $("adminVerifyBody").innerHTML = state.bookings.map((b) => `
     <tr>
       <td><strong>${b.ticket}</strong></td>
+      <td>${b.drawTitle}</td>
       <td>${b.name}<br><span class="muted">${b.phone}</span></td>
       <td>${b.proof || "-"}</td>
       <td><span class="badge b-${b.status}">${b.status}</span></td>
@@ -598,3 +644,4 @@ function renderAll() {
 
 renderAll();
 initFirebase();
+if (location.hash === "#admin" && !isAdminAuthenticated) openAdminModal();
