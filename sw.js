@@ -1,5 +1,5 @@
-const CACHE_NAME = "ds-story-cache-v2";
-const CORE_ASSETS = [
+const CACHE_NAME = "ds-draw-cache-v1";
+const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
@@ -10,7 +10,7 @@ const CORE_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting())
   );
 });
 
@@ -31,8 +31,8 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(req)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         return res;
       })
       .catch(() => caches.match(req))
