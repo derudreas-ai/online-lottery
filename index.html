@@ -1,1423 +1,666 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="am">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0f172a">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="DS Draw">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
-  <title>DS Multi-Prize Draw Hub | DS የብዙ እጣ ማውጫ</title>
-  <style>
-    :root{
-      --bg:#f4f7fc;--card:#ffffff;--ink:#0f172a;--muted:#5b657a;--line:#e2e8f0;
-      --brand:#1d4ed8;--brand2:#0f172a;--gold:#d97706;--gold-soft:#fef3c7;
-      --ok:#15803d;--ok-bg:#dcfce7;--bad:#b91c1c;--bad-bg:#fee2e2;
-      --info:#0369a1;--info-bg:#e0f2fe;--rose:#e11d48;
-    }
-    *{box-sizing:border-box}
-    body{margin:0;font:14px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:radial-gradient(circle at top,#eef4ff 0%,var(--bg) 45%);color:var(--ink)}
-    header{background:linear-gradient(120deg,#0f172a,#1e3a8a 58%,#1d4ed8);color:#fff;padding:16px 22px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 8px 28px rgba(15,23,42,.14)}
-    .brand-lockup{display:flex;align-items:center;gap:12px}
-    .brand-badge{width:44px;height:44px;border-radius:12px;border:2px solid #fde68a;overflow:hidden;flex:0 0 auto;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-    .brand-badge img{width:100%;height:100%;display:block;object-fit:cover}
-    header h1{margin:0;font-size:18px;letter-spacing:.2px}
-    header small{display:block;opacity:.9;font-size:12px}
-    .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-    button,select,input,textarea{font:inherit}
-    button{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;transition:.16s}
-    button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
-    button:disabled{opacity:.5;cursor:not-allowed;transform:none}
-    button.secondary{background:#e2e8f0;color:var(--ink)}
-    button.gold{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;box-shadow:0 6px 16px rgba(217,119,6,.25)}
-    button.danger{background:var(--bad-bg);color:var(--bad);border:1px solid #fecaca}
-    button.ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.28)}
-    button.tiktok{background:linear-gradient(135deg,#111827,#1f2937);color:#fff;border:1.5px solid #2dd4bf;box-shadow:0 8px 20px rgba(15,23,42,.22)}
-    button.youtube{background:linear-gradient(135deg,#b91c1c,#dc2626);color:#fff;box-shadow:0 6px 16px rgba(185,28,28,.25)}
-    button.telegram{background:linear-gradient(135deg,#0284c7,#0369a1);color:#fff;box-shadow:0 6px 16px rgba(2,132,199,.25)}
-    main{max-width:1240px;margin:18px auto;padding:0 14px 64px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 26px rgba(15,23,42,.05);margin-bottom:14px}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-    .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px}
-    .formgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
-    .kpi{background:linear-gradient(180deg,#ffffff,#f8fafc);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:13px;padding:14px}
-    .kpi span{display:block;font-size:12px;color:var(--muted);font-weight:700}
-    .kpi b{display:block;font-size:21px;margin:4px 0;color:var(--brand2)}
-    .kpi small{color:var(--muted);font-size:11.5px}
-    label{display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#1e293b}
-    input,select,textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:var(--ink)}
-    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(29,78,216,.12)}
-    .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-    .tab{background:#fff;color:var(--ink);border:1px solid var(--line)}
-    .tab.active{background:var(--brand2);color:#fff;border-color:var(--brand2)}
-    .hidden{display:none!important}
-    .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:700;background:#e2e8f0;color:var(--ink)}
-    .pill.ok{background:var(--ok-bg);color:var(--ok)}
-    .pill.bad{background:var(--bad-bg);color:var(--bad)}
-    .pill.info{background:var(--info-bg);color:var(--info)}
-    .pill.gold{background:var(--gold-soft);color:#92400e}
-    .pill.live{background:#ffe4e6;color:#be123c}
-    .muted{color:var(--muted);font-size:12.5px}
-    .section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-    .countdown-banner{background:linear-gradient(120deg,#7c2d12,#b45309,#d97706);color:#fff;border-radius:16px;padding:16px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;border:2px solid #fde68a}
-    .countdown-clock{font-size:30px;font-weight:900;letter-spacing:2px;background:rgba(15,23,42,.35);padding:6px 14px;border-radius:12px;color:#fef08a}
-    .ticket-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-top:12px}
-    .tkt-tile{border:1px solid #cbd5e1;background:#f8fafc;color:var(--ink);border-radius:10px;padding:10px 6px;text-align:center;font-weight:800;font-size:13px;cursor:pointer;transition:.12s}
-    .tkt-tile:hover:not(:disabled){border-color:var(--brand);background:#eff6ff}
-    .tkt-tile.selected{background:var(--brand);color:#fff;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(29,78,216,.2)}
-    .tkt-tile.claimed{background:#f1f5f9;color:#94a3b8;border-color:#e2e8f0;cursor:not-allowed;text-decoration:line-through}
-    .winner-stage{background:linear-gradient(145deg,#0f172a,#1e3a8a 65%,#0f172a);color:#fff;border-radius:18px;padding:22px;border:2px solid var(--gold);text-align:center;box-shadow:0 14px 36px rgba(15,23,42,.18)}
-    .winner-ticket{font-size:32px;font-weight:900;letter-spacing:1px;color:#fde68a;margin:8px 0}
-    .winner-meta{font-size:14px;opacity:.94}
-    .table-wrap{overflow-x:auto}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-    th{background:#f8fafc;color:#334155;font-size:11.5px;text-transform:uppercase}
-    .item-box{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:#fff;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-    .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.58);display:grid;place-items:center;padding:16px;z-index:60}
-    .modal-card{background:#fff;border-radius:16px;max-width:480px;width:100%;padding:20px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.25)}
-    .cert-box{border:2px double var(--gold);border-radius:12px;padding:18px;background:#fffdf7;margin-top:10px}
-    .pay-methods{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
-    .pay-btn{background:#f8fafc;color:var(--ink);border:2px solid #cbd5e1;padding:8px 14px;border-radius:10px;font-weight:700;cursor:pointer}
-    .pay-btn.active{background:#eff6ff;border-color:var(--brand);color:var(--brand2)}
-    .pay-box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px 14px;margin:8px 0 12px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-    .pay-acct{font-size:18px;font-weight:900;letter-spacing:.5px;color:var(--brand2)}
-    .install-banner{border:2px solid var(--gold);background:linear-gradient(120deg,#fffbeb,#fef3c7);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-    .live-card-shell{background:linear-gradient(135deg,#fffdf7,#f8fafc);border:1px solid #fde68a}
-    .live-frame-box{min-height:240px;background:radial-gradient(circle at top,#1e3a8a,#0f172a 75%);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#e2e8f0;overflow:hidden;padding:18px;text-align:center;border:1px solid rgba(253,230,138,.35)}
-    .live-dot{width:9px;height:9px;border-radius:50%;background:#f43f5e;box-shadow:0 0 0 5px rgba(244,63,94,.22);animation:pulseLive 1.4s infinite}
-    @keyframes pulseLive{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
-    .draw-mode-toggle{display:flex;gap:8px;justify-content:center;margin-bottom:12px;flex-wrap:wrap}
-    .mode-pill{background:rgba(255,255,255,.12);color:#e2e8f0;border:1px solid rgba(255,255,255,.25);padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer}
-    .mode-pill.active{background:var(--gold);color:#0f172a;border-color:#fde68a}
-    .arena-wrap{position:relative;height:210px;display:grid;place-items:center;margin:10px 0 12px}
-    .bottle-chamber{position:relative;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.28),rgba(15,23,42,.82) 72%);border:4px solid #fde68a;box-shadow:0 0 30px rgba(253,230,138,.28),inset 0 0 28px rgba(59,130,246,.45);overflow:hidden;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:16px}
-    .bottle-chamber.shaking{animation:chamberShake .16s infinite alternate ease-in-out}
-    @keyframes chamberShake{0%{transform:translate(-5px,-4px) rotate(-3deg)}100%{transform:translate(5px,4px) rotate(3deg)}}
-    .draw-ball{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:11px;color:#0f172a;background:radial-gradient(circle at 30% 30%,#fff,#fde047 65%,#d97706);box-shadow:0 4px 10px rgba(0,0,0,.35);transition:transform .15s}
-    .draw-ball.bounce{animation:ballBounce .28s infinite alternate ease-in-out}
-    .draw-ball:nth-child(2n){background:radial-gradient(circle at 30% 30%,#fff,#93c5fd 65%,#2563eb);color:#fff}
-    .draw-ball:nth-child(3n){background:radial-gradient(circle at 30% 30%,#fff,#86efac 65%,#16a34a);color:#052e16}
-    @keyframes ballBounce{0%{transform:translateY(-14px) scale(1.04)}100%{transform:translateY(14px) scale(.96)}}
-    .wheel-wrap{position:relative;width:200px;height:200px;display:grid;place-items:center}
-    .wheel-pointer{position:absolute;top:-10px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:22px solid #fde047;z-index:4;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
-    .wheel-canvas{border-radius:50%;border:4px solid #fde68a;box-shadow:0 0 28px rgba(253,230,138,.3)}
-    .congrats-backdrop{position:fixed;inset:0;background:rgba(15,23,42,.82);display:grid;place-items:center;z-index:90;padding:16px;overflow:hidden}
-    .congrats-card{position:relative;background:linear-gradient(145deg,#0f172a,#1e3a8a 65%,#0f172a);border:3px solid #fde047;border-radius:22px;padding:30px 26px;max-width:500px;width:100%;text-align:center;color:#fff;box-shadow:0 24px 70px rgba(0,0,0,.55);animation:popIn .45s cubic-bezier(.16,1,.3,1);z-index:2}
-    @keyframes popIn{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
-    .congrats-trophy{font-size:52px;line-height:1;margin-bottom:6px;animation:trophyBounce 1s infinite alternate}
-    @keyframes trophyBounce{0%{transform:translateY(0) scale(1)}100%{transform:translateY(-8px) scale(1.08)}}
-    .congrats-ticket{font-size:38px;font-weight:900;letter-spacing:2px;color:#fde047;margin:10px 0;text-shadow:0 0 18px rgba(253,230,138,.55)}
-    .confetti-piece{position:fixed;top:-20px;width:10px;height:14px;border-radius:2px;z-index:1;animation:confettiFall linear forwards}
-    @keyframes confettiFall{0%{transform:translateY(-10vh) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
-    @media print{.no-print{display:none!important}body{background:#fff}.card{box-shadow:none;border:1px solid #ddd}}
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#6c3ce9" />
+  <title>DS Story | ዕጣ፣ የዜና እና የድምጽ ማዕከል</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<header>
-  <div class="brand-lockup">
-    <div class="brand-badge"><img src="./icon-192.png" alt="DS Logo" onerror="this.src='./icon.svg'"></div>
-    <div>
-      <h1 id="hdrTitle">DS Multi-Prize Draw Hub</h1>
-      <small id="hdrSub">Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Secure Firebase Cloud PWA</small>
-    </div>
-  </div>
-  <div class="actions no-print">
-    <span class="pill info" id="syncBadge">Mode: Local</span>
-    <span class="pill info" id="roleBadge">Role: Participant</span>
-    <button type="button" class="ghost" id="soundToggleBtn" onclick="toggleDrawSound()">Sound: ON</button>
-    <button type="button" class="ghost" id="authBtn">Admin Sign In</button>
-    <button type="button" class="ghost admin-only" id="fbConfigBtn">Firebase Config</button>
-    <select id="langSelect" style="width:auto;padding:7px 10px">
-      <option value="am">አማርኛ (AM)</option>
-      <option value="en">English (EN)</option>
-    </select>
-    <select id="currencySelect" style="width:auto;padding:7px 10px">
-      <option value="ETB">ETB</option>
-      <option value="USD">USD ($)</option>
-      <option value="EUR">EUR (€)</option>
-      <option value="GBP">GBP (£)</option>
-      <option value="AED">AED</option>
-      <option value="SAR">SAR</option>
-    </select>
-    <button type="button" class="ghost hidden" id="installBtn">Install App</button>
-  </div>
-</header>
-
-<main>
-  <section id="syncErrorBanner" class="card hidden no-print" style="border-color:#fca5a5;background:#fef2f2;color:#991b1b">
-    <b>Sync Warning:</b> <span id="syncErrorText"></span>
-  </section>
-
-  <section id="installNoticeBanner" class="card install-banner hidden no-print">
-    <div>
-      <span class="pill gold">STANDALONE APP</span>
-      <h3 style="margin:6px 0 2px">Participate in DS Draw as a Standalone App</h3>
-      <div class="muted" id="installNoticeText">Install DS Multi-Prize Draw Hub for full-screen live draws and faster access.</div>
-    </div>
-    <div class="actions">
-      <button type="button" class="gold hidden" id="bannerInstallBtn">Install App</button>
-      <button type="button" class="secondary" onclick="dismissInstallBanner()">Later</button>
-    </div>
-  </section>
-
-  <section id="countdownBanner" class="countdown-banner hidden">
-    <div>
-      <span class="pill gold" id="countdownBadge">ALL TICKETS CLAIMED — 5-MINUTE LIVE DRAW NOTICE</span>
-      <h3 style="margin:6px 0 2px" id="countdownPoolTitle">Live Draw Starting Soon</h3>
-      <div class="muted" style="color:#fef3c7" id="countdownSub">Participants are notified 5 minutes before the draw runs automatically.</div>
-    </div>
-    <div class="countdown-clock" id="countdownClock">05:00</div>
-  </section>
-
-  <section class="card">
-    <div class="section-title">
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">DS</div>
       <div>
-        <h2 style="margin:0" id="overviewTitle">Draw & Prize Overview</h2>
-        <span class="muted">Pick available ticket numbers, pay via Telebirr / eBirr / CBE, watch live externally, and view verified winners.</span>
-      </div>
-      <div class="actions no-print">
-        <a id="headerTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-          <button type="button" class="tiktok"><span class="live-dot"></span> TikTok LIVE</button>
-        </a>
-        <a id="headerYouTubeBtn" href="https://www.youtube.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-          <button type="button" class="youtube">YouTube LIVE</button>
-        </a>
-        <a id="headerTelegramBtn" href="https://t.me/your_group_username" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-          <button type="button" class="telegram">Telegram Group</button>
-        </a>
-        <button type="button" class="secondary" id="exportCsvBtn">Export Winners CSV</button>
-        <button type="button" class="secondary admin-only" id="exportJsonBtn">JSON Backup</button>
-        <button type="button" class="gold" onclick="window.print()">Print Report</button>
+        <h1>DS Story</h1>
+        <p>የዕጣ ማሳወቂያ፣ የ3-ደረጃ ሽልማት፣ የዜና እና የድምጽ ማዕከል</p>
       </div>
     </div>
-
-    <div class="grid">
-      <div class="kpi"><span>Prize Categories</span><b id="kpiPools">0</b><small>Active prize pools</small></div>
-      <div class="kpi"><span>Available Tickets</span><b id="kpiTickets">0</b><small>Open numbers to pick</small></div>
-      <div class="kpi"><span>Drawn Winners</span><b id="kpiWinners">0</b><small>Verified draw results</small></div>
-      <div class="kpi"><span>Total Prize Value</span><b id="kpiPrizeVal">0</b><small>Across configured prizes</small></div>
+    <div class="header-actions">
+      <button id="btnEnableNotif" class="btn btn-teal">🔔 ማሳወቂያ አብራ</button>
+      <span id="liveStatus" class="status-pill">● ዝግጁ</span>
     </div>
-  </section>
+  </header>
 
-  <section class="card no-print" id="pickTicketSection">
-    <div class="section-title">
-      <div>
-        <h3 style="margin:0">Pick Your Available Ticket Number</h3>
-        <span class="muted">Select a prize category, choose an available number, send payment via Telebirr, eBirr, or CBE, and enter your transaction reference number. Phone & payment ref are stored privately for Admin verification only.</span>
-      </div>
-      <div style="min-width:230px">
-        <label>Prize Category</label>
-        <select id="pickPoolSelect" onchange="renderTicketPicker()"></select>
-      </div>
-    </div>
+  <main class="container">
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-    <div class="formgrid">
-      <div><label>Full Name *</label><input id="claimName" placeholder="Your full name"></div>
-      <div><label>Phone / Contact * (Private)</label><input id="claimPhone" placeholder="+251... / contact"></div>
-      <div><label>Country / Region</label><input id="claimCountry" placeholder="e.g. Dire Dawa, Ethiopia"></div>
-      <div><label>Selected Ticket Number</label><input id="claimSelectedTicket" readonly placeholder="Click an available number below"></div>
-    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="ticketsTab">🎟️ ቲኬት እና ቆጠራ</button>
+      <button class="tab" data-tab="winnersTab">🏆 አሸናፊዎች (1ኛ–3ኛ ዕጣ)</button>
+      <button class="tab" data-tab="newsTab">📰 የዜና እና ድምጽ ገጽ <span id="newsUnread" class="badge-inline">0</span></button>
+      <button class="tab" data-tab="adminTab">⚙️ አስተዳዳሪ (Admin)</button>
+    </nav>
 
-    <div style="margin:10px 0 12px;padding-top:10px;border-top:1px solid var(--line)">
-      <label style="margin-bottom:6px">Payment Method & Ticket Price: <span class="pill gold" id="pickPriceBadge">ETB 0</span></label>
-      <div class="pay-methods">
-        <button type="button" class="pay-btn active" data-method="Telebirr" onclick="selectPaymentMethod('Telebirr')">Telebirr</button>
-        <button type="button" class="pay-btn" data-method="eBirr" onclick="selectPaymentMethod('eBirr')">eBirr (Coopay-Ebirr)</button>
-        <button type="button" class="pay-btn" data-method="CBE" onclick="selectPaymentMethod('CBE')">CBE</button>
-      </div>
-      <div class="pay-box">
-        <div>
-          <div class="muted" id="payMethodLabel">Send payment via <b>Telebirr</b> to:</div>
-          <div class="pay-acct" id="payAccountNumber">0938666679</div>
-          <div class="muted" id="payAccountName">Account Name: <b>Dereje Solomon</b></div>
-        </div>
-        <button type="button" class="secondary" id="copyPayAcctBtn" onclick="copyPaymentAccount()">Copy Account</button>
-      </div>
-      <div style="max-width:360px">
-        <label>Transaction Reference / Receipt Number * (Private)</label>
-        <input id="claimPaymentRef" placeholder="e.g. FT24... or Telebirr Ref No.">
-      </div>
-    </div>
-
-    <div class="actions" style="margin-bottom:8px">
-      <button type="button" class="gold" id="claimTicketBtn">Confirm & Claim Ticket</button>
-      <span class="muted" id="pickAvailabilitySummary"></span>
-    </div>
-    <p class="muted" id="claimMsg" style="margin:4px 0 8px"></p>
-
-    <div id="ticketPickerGrid" class="ticket-grid"></div>
-  </section>
-
-  <section class="card no-print">
-    <div class="section-title" style="margin-bottom:8px">
-      <div>
-        <h3 style="margin:0">Ticket & Winner Verification Lookup</h3>
-        <span class="muted">Enter a ticket number (e.g. TKT-001) or verification code to check claim or winning status.</span>
-      </div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <input id="lookupInput" placeholder="Ticket number or verification code..." style="max-width:340px">
-      <button type="button" id="lookupBtn">Check Status</button>
-      <button type="button" class="secondary" id="clearLookupBtn">Clear</button>
-    </div>
-    <div id="lookupResult" style="margin-top:10px"></div>
-  </section>
-
-  <nav class="tabs no-print">
-    <button type="button" class="tab active" data-tab="drawTab" id="navDraw">Live Draw</button>
-    <button type="button" class="tab admin-only" data-tab="poolsTab" id="navPools">Prize Categories</button>
-    <button type="button" class="tab admin-only" data-tab="participantsTab" id="navParticipants">Tickets & Inventory</button>
-    <button type="button" class="tab" data-tab="winnersTab" id="navWinners">Winners & Audit</button>
-    <button type="button" class="tab" data-tab="rulesTab" id="navRules">Rules & Notice</button>
-  </nav>
-
-  <section id="drawTab" class="tabpage">
-    <div class="grid2">
-      <div class="card admin-only">
-        <h3 style="margin-top:0">Select Prize & Run / Schedule Draw</h3>
-        <div class="formgrid">
-          <div><label>Prize Category</label><select id="drawPoolSelect" onchange="renderDrawStage()"></select></div>
-          <div><label>Winners to Draw Now</label><input id="drawCountInput" type="number" min="1" max="50" value="1"></div>
-        </div>
-        <div style="margin-bottom:12px">
-          <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer">
-            <input id="excludePreviousWinners" type="checkbox" checked style="width:auto">
-            <span>Prevent already-winning tickets from winning again</span>
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" class="gold" id="runDrawBtn" style="padding:11px 18px;font-size:15px">Draw Winner(s)</button>
-          <button type="button" class="secondary" id="start5MinBtn">Start 5-Min Notice</button>
-          <button type="button" class="secondary" id="clearStageBtn">Clear Stage</button>
-        </div>
-        <p class="muted" id="eligibleCountHint" style="margin-top:10px"></p>
-      </div>
-
-      <div class="winner-stage">
-        <div class="pill gold" id="stagePrizeBadge">PRIZE STAGE</div>
-        <div class="draw-mode-toggle no-print" style="margin-top:10px">
-          <button type="button" class="mode-pill active" id="modeBottleBtn" onclick="setDrawVisualMode('bottle')">Shake Bottle</button>
-          <button type="button" class="mode-pill" id="modeWheelBtn" onclick="setDrawVisualMode('wheel')">Spinning Wheel</button>
-        </div>
-        <div class="arena-wrap">
-          <div id="bottleArena" class="bottle-chamber">
-            <div class="draw-ball">DS</div><div class="draw-ball">001</div><div class="draw-ball">002</div><div class="draw-ball">003</div><div class="draw-ball">004</div>
+    <!-- 1. Tickets & Countdown -->
+    <section id="ticketsTab" class="tab-pane active">
+      <div class="grid-2">
+        <div class="card hero-card">
+          <div class="card-head">
+            <h2 id="storyTitle">ዙር #1 — ልዩ ዕጣ</h2>
+            <span id="countdownBadge" class="countdown-pill">--:--</span>
           </div>
-          <div id="wheelArena" class="wheel-wrap hidden">
-            <div class="wheel-pointer"></div>
-            <canvas id="drawWheelCanvas" class="wheel-canvas" width="200" height="200"></canvas>
+          <div class="metrics">
+            <div class="metric">
+              <small>ቀሪ ቲኬቶች</small>
+              <strong id="remainingCount">0</strong>
+            </div>
+            <div class="metric">
+              <small>የተሸጡ ቲኬቶች</small>
+              <strong id="soldCount">0</strong>
+            </div>
+            <div class="metric">
+              <small>ጠቅላላ ቲኬቶች</small>
+              <strong id="totalCount">0</strong>
+            </div>
+          </div>
+
+          <div class="prize-strip">
+            <div class="prize-chip prize-1">🥇 1ኛ ዕጣ: <strong id="prize1Label">10,000 ብር</strong></div>
+            <div class="prize-chip prize-2">🥈 2ኛ ዕጣ: <strong id="prize2Label">2,000 ብር</strong></div>
+            <div class="prize-chip prize-3">🥉 3ኛ ዕጣ: <strong id="prize3Label">1,000 ብር</strong></div>
+          </div>
+
+          <div class="buy-row">
+            <input id="buyerName" type="text" placeholder="የእርስዎ ስም (አማራጭ)" />
+            <input id="ticketCodeInput" type="text" placeholder="ቲኬት ቁጥር (ለምሳሌ: T-014)" />
+            <button id="btnBuyTicket" class="btn btn-primary">🎟️ ቲኬት ቁረጥ</button>
+          </div>
+          <p class="hint">ቲኬት ሲቆረጥ እና ማለቂያው 5 ደቂቃ / 1 ደቂቃ ሲቀረው ለሁሉም ተሳታፊዎች ወዲያውኑ ማሳወቂያ ይደርሳል።</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>🔔 የቀጥታ ማሳወቂያዎች</h3>
+            <button id="btnClearAlerts" class="btn btn-ghost">አጽዳ</button>
+          </div>
+          <ul id="alertsFeed" class="alerts-feed"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Winners Board -->
+    <section id="winnersTab" class="tab-pane">
+      <div class="card">
+        <div class="card-head">
+          <h2>🏆 የዕጣ አሸናፊዎች ሰሌዳ (Winners Board)</h2>
+          <span class="muted">ላይቭ ያልነበሩ ተሳታፊዎች ሁልጊዜ እዚህ ማየት ይችላሉ</span>
+        </div>
+        <div id="winnersList" class="winners-list"></div>
+      </div>
+    </section>
+
+    <!-- 3. News & Voice Feed -->
+    <section id="newsTab" class="tab-pane">
+      <div class="card">
+        <div class="card-head">
+          <h2>📰 የዜና እና የድምጽ ማዕከል</h2>
+          <span class="muted">ልክ እንደ ቴሌግራም — ጽሁፍ እና የድምጽ መልእክት</span>
+        </div>
+        <div id="newsList" class="news-list"></div>
+      </div>
+    </section>
+
+    <!-- 4. Admin -->
+    <section id="adminTab" class="tab-pane">
+      <div class="grid-2">
+        <div class="card">
+          <h3>📢 ዜና / የድምጽ መልእክት ልቀቅ</h3>
+          <div class="composer">
+            <input id="newsTitle" type="text" placeholder="ርዕስ (ለምሳሌ፡ ጣውላ ወጣ!)" />
+            <textarea id="newsBody" rows="3" placeholder="የዜና ወይም የአሸናፊዎች ዝርዝር ይጻፉ..."></textarea>
+            <div class="voice-bar">
+              <button type="button" id="btnRecord" class="btn btn-teal">🎤 ድምጽ ቅረጽ</button>
+              <button type="button" id="btnStop" class="btn btn-danger" disabled>⏹ አቁም</button>
+              <span id="recStatus" class="muted">ዝግጁ</span>
+              <audio id="voicePreview" controls style="display:none; width:100%; margin-top:6px;"></audio>
+            </div>
+            <button type="button" id="btnPublishNews" class="btn btn-primary">📢 አስተላልፍ (Notify All)</button>
           </div>
         </div>
-        <div class="winner-ticket" id="stageTicket">— — —</div>
-        <div class="winner-meta" id="stageWinnerName">Latest live draw result appears here automatically</div>
-        <div class="muted" style="color:#cbd5e1;margin-top:8px" id="stageVerifyCode">Verification Code: —</div>
-      </div>
-    </div>
 
-    <div class="card live-card-shell" style="margin-top:14px">
-      <div class="section-title">
-        <div>
-          <span class="pill live"><span class="live-dot"></span> LIVE STUDIO</span>
-          <h3 style="margin:6px 0 0">Admin Live Broadcast & Recorded Announcement</h3>
-        </div>
-        <div class="actions">
-          <a id="stageTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button type="button" class="tiktok"><span class="live-dot"></span> TikTok LIVE</button></a>
-          <a id="stageYouTubeBtn" href="https://www.youtube.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button type="button" class="youtube">YouTube LIVE</button></a>
-          <a id="stageTelegramBtn" href="https://t.me/your_group_username" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button type="button" class="telegram">Telegram Group</button></a>
-        </div>
-      </div>
-      <div class="admin-only formgrid" style="margin-bottom:12px">
-        <div><label>TikTok LIVE Link</label><input id="tiktokLiveUrlInput"></div>
-        <div><label>YouTube LIVE Link</label><input id="youtubeLiveUrlInput"></div>
-        <div><label>Telegram Group Link</label><input id="telegramGroupUrlInput"></div>
-        <div><label>Optional Embed URL</label><input id="liveStreamUrlInput"></div>
-        <div><label>Recorded Voice / Video URL</label><input id="recordedMediaUrlInput"></div>
-        <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
-          <button type="button" onclick="saveBroadcastConfig()">Save Broadcast</button>
-          <button type="button" class="secondary" onclick="playRecordedAnnouncement()">Test Sound / Media</button>
-        </div>
-      </div>
-      <div class="grid2">
-        <div id="liveStreamContainer" class="live-frame-box"><span>No embedded stream active yet.</span></div>
-        <div style="background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <b>Recorded Voice / Video Player</b>
-            <button type="button" class="secondary" style="padding:5px 10px;font-size:12px" onclick="playFanfareTone()">Chime Test</button>
+        <div class="card">
+          <h3>🏆 የ1ኛ፣ 2ኛ እና 3ኛ ዕጣ ውጤት ይፋ አድርግ</h3>
+          <div class="composer">
+            <input id="roundTitle" type="text" value="ዙር #1 — ልዩ ዕጣ" placeholder="የዙር ስም" />
+            <div class="tier-row">
+              <input id="w1Ticket" type="text" placeholder="1ኛ ዕጣ ቲኬት (T-014)" />
+              <input id="w1Amount" type="number" value="10000" placeholder="ብር" />
+            </div>
+            <div class="tier-row">
+              <input id="w2Ticket" type="text" placeholder="2ኛ ዕጣ ቲኬት (T-008)" />
+              <input id="w2Amount" type="number" value="2000" placeholder="ብር" />
+            </div>
+            <div class="tier-row">
+              <input id="w3Ticket" type="text" placeholder="3ኛ ዕጣ ቲኬት (T-021)" />
+              <input id="w3Amount" type="number" value="1000" placeholder="ብር" />
+            </div>
+            <button type="button" id="btnAnnounceWinners" class="btn btn-primary">🎉 ውጤቱን አሳውቅ እና መዝግብ</button>
           </div>
-          <video id="recordedAnnouncementVideo" controls playsinline style="width:100%;max-height:220px;border-radius:10px;background:#0f172a"></video>
-        </div>
-      </div>
-    </div>
-  </section>
 
-  <section id="poolsTab" class="tabpage hidden admin-only">
-    <div class="card">
-      <h3 style="margin-top:0">Add / Configure Prize Category</h3>
-      <form id="poolForm">
-        <div class="formgrid">
-          <div><label>Prize Name *</label><input id="poolName" required></div>
-          <div><label>Item Type</label>
-            <select id="poolType">
-              <option value="Car / መኪና">Car / መኪና</option>
-              <option value="Bajaj / ባጃጅ">Bajaj / ባጃጅ</option>
-              <option value="Motorbike / ሞተር">Motorbike / ሞተር</option>
-              <option value="Gold / ወርቅ">Gold / ወርቅ</option>
-              <option value="Laptop / ላፕቶፕ">Laptop / ላፕቶፕ</option>
-              <option value="Smartphone / ስልክ">Smartphone / ስልክ</option>
-              <option value="Other / ሌላ">Other / ሌላ</option>
-            </select>
+          <hr class="sep" />
+          <h3>⏱️ የቆጠራ ሙከራ (Countdown Control)</h3>
+          <div class="buy-row">
+            <input id="minutesDuration" type="number" value="6" min="1" max="120" />
+            <button type="button" id="btnStartTimer" class="btn btn-teal">ሰዓት ጀምር (ደቂቃ)</button>
           </div>
-          <div><label>Estimated Value</label><input id="poolValue" type="number" min="0" step="0.01" value="0"></div>
-          <div><label>Planned Winners</label><input id="poolQuota" type="number" min="1" value="1"></div>
-          <div><label>Ticket Price (ETB) *</label><input id="poolTicketPrice" type="number" min="0" step="1" value="50"></div>
-        </div>
-        <button type="submit">Save Prize Category</button>
-      </form>
-    </div>
-    <div class="card"><h3 style="margin-top:0">Active Prize Categories</h3><div id="poolsList"></div></div>
-  </section>
-
-  <section id="participantsTab" class="tabpage hidden admin-only">
-    <div class="card">
-      <h3 style="margin-top:0">Generate Pickable Ticket Numbers for Participants</h3>
-      <form id="generateTicketsForm">
-        <div class="formgrid">
-          <div><label>Prize Category</label><select id="genPool"></select></div>
-          <div><label>Ticket Prefix</label><input id="genPrefix" value="TKT-"></div>
-          <div><label>Start Number</label><input id="genStart" type="number" min="1" value="1"></div>
-          <div><label>How Many Tickets to Generate</label><input id="genCount" type="number" min="1" max="500" value="20"></div>
-        </div>
-        <div class="actions">
-          <button type="submit">Generate Available Tickets</button>
-          <button type="button" class="secondary" id="clearPoolTicketsBtn">Clear Selected Pool</button>
-          <button type="button" class="danger" id="clearAllTicketsBtn">Clear ALL Tickets</button>
-        </div>
-      </form>
-      <p class="muted" id="participantMsg"></p>
-    </div>
-
-    <div class="card">
-      <div class="section-title">
-        <h3 style="margin:0">Ticket Inventory & Claim Log (Admin Private View)</h3>
-        <input id="pSearch" placeholder="Search ticket, name, phone, ref..." oninput="renderParticipants()" style="max-width:280px">
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Ticket</th><th>Status</th><th>Claimed By</th><th>Private Contact & Payment Ref</th><th>Prize Pool</th><th>Action</th></tr></thead>
-          <tbody id="participantsBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section id="winnersTab" class="tabpage hidden">
-    <div class="card">
-      <h3 style="margin-top:0">Drawn Winners & Payout Tracking</h3>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Date & Time</th><th>Prize</th><th>Winning Ticket</th><th>Winner</th><th>Verification Code</th><th>Payout Status</th><th>Voucher</th></tr></thead>
-          <tbody id="winnersBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <section id="rulesTab" class="tabpage hidden">
-    <div class="card">
-      <h3 style="margin-top:0">Draw Rules & Public Announcement Notice / የእጣ ደንብ እና ይፋዊ ማስታወቂያ</h3>
-      <div class="grid2" style="margin-bottom:12px">
-        <div>
-          <label>የእጣ ደንብ እና ይፋዊ ማስታወቂያ (አማርኛ)</label>
-          <textarea id="rulesTextAm" rows="9" onchange="saveRules()">1. ከእጣ መዝጊያ ጊዜ በፊት የተመዘገቡ እና ክፍያቸው የተረጋገጠ ትኬቶች ብቻ በእጣው ይካተታሉ።
-2. ለእያንዳንዱ የሽልማት ምድብ የዘፈቀደ ምርጫ በፍትሃዊነት ይከናወናል።
-3. አሸናፊዎች በተቀመጠው የጊዜ ገደብ ውስጥ ትክክለኛ መታወቂያ እና አሸናፊ ትኬታቸውን / የማረጋገጫ ኮዳቸውን (Verification Code) ይዘው መቅረብ አለባቸው።</textarea>
-        </div>
-        <div>
-          <label>Draw Rules & Public Announcement Notice (English)</label>
-          <textarea id="rulesText" rows="9" onchange="saveRules()">1. Only verified and paid tickets registered before the draw cutoff qualify.
-2. Random selection runs fairly across eligible entries for each prize category.
-3. Winners must present valid ID and their winning ticket / verification code within the stated claim window.</textarea>
         </div>
       </div>
-      <div class="actions admin-only"><button type="button" class="secondary" onclick="saveRules()">Save Rules</button></div>
-    </div>
-  </section>
-</main>
+    </section>
+  </main>
 
-<div id="authModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeAuthModal()">
-  <div class="modal-card">
-    <h3 style="margin-top:0">DS Admin Sign In</h3>
-    <div style="margin-bottom:10px"><label>Admin Email (Firebase)</label><input id="adminEmailInput" type="email" placeholder="admin@dsdraw.com"></div>
-    <div style="margin-bottom:10px"><label>Password</label><input id="adminPassInput" type="password" placeholder="Password"></div>
-    <p id="authError" class="muted" style="color:var(--bad);margin:0 0 10px"></p>
-    <div class="actions" style="justify-content:flex-end">
-      <button type="button" class="secondary" onclick="closeAuthModal()">Cancel</button>
-      <button type="button" id="submitAuthBtn">Sign In</button>
-    </div>
-  </div>
-</div>
+  <footer class="app-footer">
+    DS Story PWA · Firebase Firestore / Storage ዝግጁ መዋቅር (Demo Local Fallback ጋር)
+  </footer>
 
-<div id="fbModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeFbModal()">
-  <div class="modal-card" style="max-width:540px">
-    <h3 style="margin-top:0">Firebase Web Configuration</h3>
-    <textarea id="fbConfigTextarea" rows="8"></textarea>
-    <p id="fbConfigMsg" class="muted" style="margin:8px 0"></p>
-    <div class="actions" style="justify-content:space-between;margin-top:12px">
-      <button type="button" class="danger" id="clearFbBtn">Reset to Default</button>
-      <div class="actions">
-        <button type="button" class="secondary" onclick="closeFbModal()">Close</button>
-        <button type="button" id="saveFbBtn">Connect Firebase</button>
-      </div>
-    </div>
-  </div>
-</div>
+  <script type="module" src="app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
+```[cite: 7]
 
-<div id="voucherModal" class="modal-backdrop hidden" onclick="if(event.target===this)closeVoucherModal()">
-  <div class="modal-card" style="max-width:540px">
-    <h3 style="margin-top:0">DS Official Winner Voucher</h3>
-    <div id="voucherContent" class="cert-box"></div>
-    <div class="actions no-print" style="justify-content:flex-end;margin-top:14px">
-      <button type="button" class="secondary" onclick="closeVoucherModal()">Close</button>
-      <button type="button" class="gold" onclick="window.print()">Print Voucher</button>
-    </div>
-  </div>
-</div>
+### 2. `styles.css`
+```css
+:root {
+  --primary: #6c3ce9;
+  --primary-deep: #4c1d95;
+  --accent: #00bfa6;
+  --accent-soft: #e6fffb;
+  --gold: #f59e0b;
+  --silver: #64748b;
+  --bronze: #ea580c;
+  --alert: #ef4444;
+  --bg: #f6f4ff;
+  --card: #ffffff;
+  --ink: #1e1b4b;
+  --muted: #64748b;
+  --border: #e2dcf8;
+  --shadow: 0 10px 28px rgba(108, 60, 233, 0.12);
+}
 
-<div id="congratsModal" class="congrats-backdrop hidden" onclick="if(event.target===this)closeCongratsModal()">
-  <div id="confettiLayer"></div>
-  <div class="congrats-card">
-    <div class="congrats-trophy">🏆</div>
-    <div class="pill gold" style="font-size:12px">CONGRATULATIONS! / እንኳን ደስ አለዎት!</div>
-    <div class="congrats-ticket" id="congratsTicket">TKT-001</div>
-    <h2 style="margin:6px 0" id="congratsWinnerName">Winner Name</h2>
-    <div style="color:#fde68a;font-weight:700;margin-bottom:8px" id="congratsPrizeName">Prize Category</div>
-    <div class="muted" style="color:#cbd5e1;margin-bottom:18px" id="congratsVerifyCode">Verification Code: —</div>
-    <div class="actions" style="justify-content:center;flex-wrap:wrap">
-      <a id="congratsTikTokBtn" href="https://www.tiktok.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button type="button" class="tiktok"><span class="live-dot"></span> TikTok LIVE</button></a>
-      <a id="congratsYouTubeBtn" href="https://www.youtube.com/live" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button type="button" class="youtube">YouTube LIVE</button></a>
-      <a id="congratsTelegramBtn" href="https://t.me/your_group_username" target="_blank" rel="noopener noreferrer" style="text-decoration:none"><button type="button" class="telegram">Telegram</button></a>
-      <button type="button" class="gold" onclick="closeCongratsModal()">Awesome! Close</button>
-    </div>
-  </div>
-</div>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(circle at top right, #ede9fe 0%, var(--bg) 45%, #ecfeff 100%);
+  color: var(--ink);
+  font-family: "Noto Sans Ethiopic", "Segoe UI", system-ui, sans-serif;
+  min-height: 100vh;
+}
 
-<script type="module">
-import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {
-  getFirestore, collection, doc, setDoc, deleteDoc, updateDoc,
-  onSnapshot, getDoc, runTransaction, writeBatch
-} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+.app-header {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  padding: 16px max(18px, calc((100% - 1140px) / 2));
+  background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+  border-bottom: 2px solid var(--border); position: sticky; top: 0; z-index: 20;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-logo {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  font-weight: 800; color: #fff; font-size: 1.1rem;
+  background: linear-gradient(135deg, var(--primary) 0%, #9333ea 55%, var(--accent) 100%);
+  box-shadow: 0 6px 16px rgba(108, 60, 233, 0.28);
+}
+.brand h1 {
+  margin: 0; font-size: 1.35rem;
+  background: linear-gradient(90deg, var(--primary), #9333ea, var(--accent));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.brand p { margin: 2px 0 0; font-size: 0.82rem; color: var(--muted); }
+.header-actions { display: flex; align-items: center; gap: 10px; }
+.status-pill {
+  font-size: 0.78rem; font-weight: 700; color: #0f766e;
+  background: var(--accent-soft); border: 1px solid #99f6e4; padding: 5px 10px; border-radius: 999px;
+}
 
-const APP_BUILD_VERSION = "2026-12-27-v3";
-const STORAGE_KEY = "ds_multi_prize_draw_fb_v11";
-const FB_CONFIG_KEY = "ds_firebase_config_v2";
-const INSTALL_DISMISSED_KEY = "ds_install_banner_dismissed_v1";
-const FIVE_MINUTES_MS = 5 * 60 * 1000;
-const DEFAULT_TIKTOK_LIVE_URL = "https://www.tiktok.com/live";
-const DEFAULT_YOUTUBE_LIVE_URL = "https://www.youtube.com/live";
-const DEFAULT_TELEGRAM_GROUP_URL = "https://t.me/your_group_username";
+.container { max-width: 1140px; margin: 20px auto; padding: 0 16px 40px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.tab {
+  border: 1.5px solid var(--border); background: #fff; color: var(--primary-deep);
+  padding: 10px 16px; border-radius: 12px; font-weight: 700; cursor: pointer; transition: all 0.18s ease;
+}
+.tab:hover { transform: translateY(-1px); border-color: var(--primary); }
+.tab.active {
+  background: linear-gradient(135deg, var(--primary) 0%, #7e22ce 100%);
+  color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(108, 60, 233, 0.25);
+}
+.badge-inline { background: #f43f5e; color: #fff; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; margin-left: 4px; }
 
-const ADMIN_ROLES = ["admin", "General Manager", "Branch Manager", "Credit Manager", "Senior Loan Officer"];
+.tab-pane { display: none; }
+.tab-pane.active { display: block; animation: fadeIn 0.22s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-const PAYMENT_ACCOUNTS = {
-  Telebirr: { label: "Telebirr", number: "0938666679", name: "Dereje Solomon" },
-  eBirr: { label: "eBirr (Coopay-Ebirr)", number: "0938666679", name: "Dereje Solomon" },
-  CBE: { label: "CBE (Commercial Bank of Ethiopia)", number: "1000645425287", name: "Dereje Solomon" }
+.grid-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+@media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); }
+.hero-card { border-top: 5px solid var(--primary); }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.card-head h2, .card-head h3 { margin: 0; }
+.muted { color: var(--muted); font-size: 0.82rem; }
+.hint { color: var(--muted); font-size: 0.8rem; margin: 10px 0 0; }
+
+.countdown-pill {
+  font-size: 1rem; font-weight: 800; padding: 6px 14px; border-radius: 999px;
+  background: #ede9fe; color: var(--primary-deep); font-variant-numeric: tabular-nums;
+}
+.countdown-pill.warn { background: #fef3c7; color: #b45309; }
+.countdown-pill.danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { transform: scale(1.04); } }
+
+.metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.metric { background: linear-gradient(180deg, #faf8ff, #f3f0ff); border: 1px solid var(--border); border-radius: 14px; padding: 12px; text-align: center; }
+.metric small { display: block; color: var(--muted); font-size: 0.78rem; }
+.metric strong { display: block; font-size: 1.45rem; color: var(--primary-deep); margin-top: 4px; }
+
+.prize-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.prize-chip { flex: 1 1 140px; padding: 9px 12px; border-radius: 12px; font-size: 0.86rem; border: 1px solid var(--border); }
+.prize-1 { background: linear-gradient(90deg, #fffbeb, #fef3c7); border-color: #fcd34d; color: #92400e; }
+.prize-2 { background: linear-gradient(90deg, #f8fafc, #e2e8f0); border-color: #cbd5e1; color: #334155; }
+.prize-3 { background: linear-gradient(90deg, #fff7ed, #ffedd5); border-color: #fdba74; color: #9a3412; }
+
+.buy-row, .tier-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.buy-row input, .tier-row input { flex: 1 1 130px; }
+
+input, textarea {
+  width: 100%; border: 1.5px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; font: inherit; background: #fff; color: var(--ink); outline: none;
+}
+input:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(108, 60, 233, 0.14); }
+
+.composer { display: grid; gap: 10px; }
+.voice-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; background: var(--accent-soft); border: 1px solid #99f6e4; border-radius: 12px; }
+
+.btn { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; transition: transform 0.15s ease, opacity 0.15s ease; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: linear-gradient(135deg, var(--primary) 0%, #7e22ce 100%); color: #fff; box-shadow: 0 6px 16px rgba(108, 60, 233, 0.25); }
+.btn-teal { background: linear-gradient(135deg, var(--accent) 0%, #0d9488 100%); color: #fff; }
+.btn-danger { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: #fff; }
+.btn-ghost { background: var(--bg); color: var(--primary-deep); padding: 6px 10px; font-size: 0.8rem; }
+
+.alerts-feed { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 310px; overflow-y: auto; }
+.alerts-feed li { background: #faf8ff; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; }
+.alerts-feed li.warn { border-left-color: var(--alert); background: #fef2f2; }
+.alerts-feed li.win { border-left-color: var(--gold); background: #fffbeb; }
+.alerts-feed small { display: block; color: var(--muted); margin-top: 3px; font-size: 0.75rem; }
+
+.winners-list, .news-list { display: grid; gap: 12px; }
+.winner-round, .news-card { border: 1px solid var(--border); border-left: 5px solid var(--primary); border-radius: 14px; padding: 14px; background: #fff; box-shadow: 0 4px 12px rgba(30, 27, 75, 0.05); }
+.winner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+.winner-tier { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); }
+.news-meta { display: flex; justify-content: space-between; align-items: center; color: var(--primary-deep); margin-bottom: 6px; }
+.news-meta span { font-size: 0.78rem; color: var(--muted); background: var(--bg); padding: 2px 8px; border-radius: 999px; }
+.news-card p { margin: 6px 0 10px; line-height: 1.55; }
+.news-card audio { width: 100%; height: 38px; margin-top: 6px; }
+
+.sep { border: 0; border-top: 1px dashed var(--border); margin: 18px 0; }
+.toast-container { position: fixed; bottom: 18px; right: 18px; display: grid; gap: 8px; z-index: 50; max-width: 340px; }
+.toast { background: var(--ink); color: #fff; padding: 12px 14px; border-radius: 12px; border-left: 5px solid var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22); font-size: 0.88rem; animation: slideIn 0.2s ease; }
+.toast.danger { border-left-color: var(--alert); }
+.toast.win { border-left-color: var(--gold); }
+@keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.app-footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 18px; }
+```[cite: 6]
+
+### 3. `firebase-config.js`
+```javascript
+export const USE_FIREBASE = false;
+
+export const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
 };
+```[cite: 5]
 
-const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
-  authDomain: "digaf-credit-hub-c6f6c.firebaseapp.com",
-  projectId: "digaf-credit-hub-c6f6c",
-  storageBucket: "digaf-credit-hub-c6f6c.firebasestorage.app",
-  messagingSenderId: "590084446784",
-  appId: "1:590084446784:web:2139488329a9fbef27dda5"
-};
+### 4. `app.js`
+```javascript
+import { USE_FIREBASE, firebaseConfig } from "./firebase-config.js";
 
-const DEFAULT_POOLS = [
-  { id: "pool_car", name: "1st Prize — Car / መኪና", type: "Car / መኪና", value: 2500000, quota: 1, ticketPrice: 200 },
-  { id: "pool_bajaj", name: "2nd Prize — Bajaj / ባጃጅ", type: "Bajaj / ባጃጅ", value: 650000, quota: 1, ticketPrice: 100 },
-  { id: "pool_moto", name: "3rd Prize — Motorbike / ሞተር", type: "Motorbike / ሞተር", value: 280000, quota: 2, ticketPrice: 50 },
-  { id: "pool_gold", name: "Gold Prize / ወርቅ", type: "Gold / ወርቅ", value: 150000, quota: 3, ticketPrice: 50 },
-  { id: "pool_laptop", name: "Laptop / ላፕቶፕ", type: "Laptop / ላፕቶፕ", value: 85000, quota: 3, ticketPrice: 30 },
-  { id: "pool_phone", name: "Smartphone / ስልክ", type: "Smartphone / ስልክ", value: 35000, quota: 5, ticketPrice: 20 }
-];
+const $ = (id) => document.getElementById(id);
 
-const I18N = {
-  am: {
-    hdrTitle: "DS የብዙ እጣ ማውጫ (DS Multi-Prize Draw Hub)",
-    hdrSub: "መኪና • ባጃጅ • ሞተር • ወርቅ • ላፕቶፕ • ስልክ — Secure Firebase Cloud PWA",
-    overviewTitle: "የእጣ እና የሽልማት አጠቃላይ እይታ",
-    navDraw: "ቀጥታ እጣ ማውጫ", navPools: "የእጣ ምድቦች", navParticipants: "ትኬቶች እና ክምችት",
-    navWinners: "አሸናፊዎች እና ሪፖርት", navRules: "ደንብ እና ማስታወሻ", runDrawBtn: "እጣ አውጣ (Draw)", installBtn: "አፕ ጫን (Install)"
+const DEFAULT_STATE = {
+  story: {
+    id: "round-1",
+    title: "ዙር #1 — ልዩ ዕጣ",
+    totalTickets: 30,
+    soldTickets: 22,
+    endsAt: Date.now() + 6 * 60 * 1000,
+    prizes: { 1: 10000, 2: 2000, 3: 1000 },
+    alerted5: false,
+    alerted1: false
   },
-  en: {
-    hdrTitle: "DS Multi-Prize Draw Hub",
-    hdrSub: "Car • Bajaj • Motorbike • Gold • Laptop • Smartphone — Secure Firebase Cloud PWA",
-    overviewTitle: "Draw & Prize Overview",
-    navDraw: "Live Draw", navPools: "Prize Categories", navParticipants: "Tickets & Inventory",
-    navWinners: "Winners & Audit", navRules: "Rules & Notice", runDrawBtn: "Draw Winner(s)", installBtn: "Install App"
-  }
+  alerts: [{ type: "info", message: "ወደ DS Story እንኳን በደህና መጡ!", time: new Date().toLocaleTimeString() }],
+  winners: [{
+    roundTitle: "ዙር #0 — የቀደመ ዕጣ",
+    publishedAt: "ዛሬ",
+    items: [
+      { tier: 1, ticketCode: "T-007", amount: 10000 },
+      { tier: 2, ticketCode: "T-019", amount: 2000 },
+      { tier: 3, ticketCode: "T-003", amount: 1000 }
+    ]
+  }],
+  news: [{
+    title: "እንኳን ወደ የዜና እና ድምጽ ማዕከል መጡ",
+    body: "እዚህ ጣውላ ወጣ፣ የ1ኛ/2ኛ/3ኛ ዕጣ ውጤቶች እና የድምጽ መልእክቶች ይለጠፋሉ።",
+    audioUrl: null,
+    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  }]
 };
 
 let state = loadState();
-let ticketPaymentsMap = {};
-let db = null, auth = null;
-let isFirebaseConnected = false, isFirebaseAdmin = false, localAdminUnlocked = false;
-let unsubscribers = [], adminPaymentsUnsub = null;
-let selectedTicketId = null, selectedPaymentMethod = "Telebirr";
-let drawVisualMode = "bottle", wheelRotationRad = 0, soundEnabled = true;
-let autoDrawTriggeredForStartMs = null, deferredPrompt = null;
-let lastCloudSummary = "";
-
-function defaultState() {
-  return {
-    lang: "am", currency: "ETB", localPin: "1234",
-    pools: DEFAULT_POOLS, participants: [], winners: [],
-    drawConfig: {
-      drawStatus: "idle", activePoolId: "pool_car", drawStartAtMs: null, countdownTriggeredByTicket: false,
-      tiktokLiveUrl: DEFAULT_TIKTOK_LIVE_URL, youtubeLiveUrl: DEFAULT_YOUTUBE_LIVE_URL,
-      telegramGroupUrl: DEFAULT_TELEGRAM_GROUP_URL, liveStreamUrl: "", recordedMediaUrl: ""
-    },
-    rules: document.getElementById("rulesText")?.value || "",
-    rulesAm: document.getElementById("rulesTextAm")?.value || ""
-  };
-}
+let unreadNews = 0;
+let mediaRecorder = null;
+let audioChunks = [];
+let recordedBlob = null;
+let recordedUrl = null;
+let db = null;
+let storage = null;
 
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultState();
-    const parsed = JSON.parse(raw);
-    return { ...defaultState(), ...parsed, drawConfig: { ...defaultState().drawConfig, ...(parsed.drawConfig || {}) } };
-  } catch { return defaultState(); }
+    const saved = localStorage.getItem("ds_story_state_v2");
+    if (saved) return JSON.parse(saved);
+  } catch (_) {}
+  return structuredClone(DEFAULT_STATE);
 }
 
-function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-function isAdmin() { return isFirebaseConnected ? isFirebaseAdmin : localAdminUnlocked; }
-function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
-function safeExternalUrl(raw, fallback) { const s = String(raw || "").trim(); return /^https:\/\//i.test(s) ? s : fallback; }
-function fmtMoney(n) { return `${state.currency || "ETB"} ${Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 })}`; }
-function cryptoRandomInt(maxExclusive) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % maxExclusive; }
-function makeVerifyCode(ticket, poolName) {
-  const rand = cryptoRandomInt(900000) + 100000;
-  const cleanPool = String(poolName || "DS").replace(/[^A-Za-z0-9]/g, "").slice(0, 4).toUpperCase() || "DS";
-  return `DS-${cleanPool}-${rand}-${String(ticket).slice(-4).toUpperCase()}`;
+function saveState() {
+  try { localStorage.setItem("ds_story_state_v2", JSON.stringify(state)); } catch (_) {}
 }
 
-function showSyncError(msg) {
-  const b = document.getElementById("syncErrorBanner"), t = document.getElementById("syncErrorText");
-  if (!b || !t) return;
-  if (msg) { t.textContent = msg; b.classList.remove("hidden"); } else { b.classList.add("hidden"); }
-}
-
-function isStandaloneApp() { return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true; }
-function isIosSafari() { const ua = navigator.userAgent || ""; return /iPad|iPhone|iPod/.test(ua) && /WebKit/.test(ua) && !/CriOS|FxiOS/.test(ua); }
-
-function updateInstallNoticeUI() {
-  const banner = document.getElementById("installNoticeBanner"), textEl = document.getElementById("installNoticeText");
-  const actionBtn = document.getElementById("bannerInstallBtn"), headerBtn = document.getElementById("installBtn");
-  if (isStandaloneApp()) { banner?.classList.add("hidden"); headerBtn?.classList.add("hidden"); return; }
-  if (deferredPrompt) {
-    headerBtn?.classList.remove("hidden");
-    if (localStorage.getItem(INSTALL_DISMISSED_KEY) !== "1") {
-      textEl.textContent = "Tap Install App to add DS Draw to your home screen as a standalone app.";
-      actionBtn.classList.remove("hidden"); banner.classList.remove("hidden");
-    }
-  } else if (isIosSafari() && localStorage.getItem(INSTALL_DISMISSED_KEY) !== "1") {
-    textEl.textContent = "On iPhone/iPad Safari: tap Share then Add to Home Screen.";
-    actionBtn.classList.add("hidden"); banner.classList.remove("hidden");
-  } else { banner?.classList.add("hidden"); }
-}
-
-window.dismissInstallBanner = () => { localStorage.setItem(INSTALL_DISMISSED_KEY, "1"); document.getElementById("installNoticeBanner")?.classList.add("hidden"); };
-window.toggleDrawSound = () => { soundEnabled = !soundEnabled; document.getElementById("soundToggleBtn").textContent = soundEnabled ? "Sound: ON" : "Sound: OFF"; if (soundEnabled) playFanfareTone(); };
-
-function playFanfareTone() {
-  if (!soundEnabled) return;
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx();
-    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "triangle"; o.frequency.value = freq;
-      g.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.11);
-      g.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + i * 0.11 + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.11 + 0.35);
-      o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + i * 0.11); o.stop(ctx.currentTime + i * 0.11 + 0.36);
-    });
-  } catch {}
-}
-
-function speakWinner(w) {
-  if (!soundEnabled || !("speechSynthesis" in window)) return;
-  try {
-    const u = new SpeechSynthesisUtterance(`Congratulations to ${w.winnerName || "our winner"}, ticket ${w.ticket}, for ${w.poolName || "the prize"}!`);
-    u.lang = state.lang === "am" ? "am-ET" : "en-US"; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
-  } catch {}
-}
-
-function normalizeBroadcastUrl(rawUrl) {
-  const url = String(rawUrl || "").trim();
-  if (!/^https:\/\//i.test(url)) return { kind: "none", url: "" };
-  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-  if (yt) return { kind: "iframe", url: `https://www.youtube.com/embed/${yt[1]}` };
-  if (url.includes("youtube.com/embed/")) return { kind: "iframe", url };
-  const tt = url.match(/tiktok\.com\/@[^/]+\/video\/(\d+)/);
-  if (tt) return { kind: "iframe", url: `https://www.tiktok.com/player/v1/${tt[1]}` };
-  if (url.includes("tiktok.com/player/v1/")) return { kind: "iframe", url };
-  if (url.includes("tiktok.com/") && url.includes("live")) return { kind: "external", url };
-  return { kind: "iframe", url };
-}
-
-function syncExternalLinks() {
-  const cfg = state.drawConfig || {};
-  const tt = safeExternalUrl(cfg.tiktokLiveUrl, DEFAULT_TIKTOK_LIVE_URL);
-  const yt = safeExternalUrl(cfg.youtubeLiveUrl, DEFAULT_YOUTUBE_LIVE_URL);
-  const tg = safeExternalUrl(cfg.telegramGroupUrl, DEFAULT_TELEGRAM_GROUP_URL);
-  ["headerTikTokBtn","stageTikTokBtn","congratsTikTokBtn"].forEach(id => { const el = document.getElementById(id); if (el) el.href = tt; });
-  ["headerYouTubeBtn","stageYouTubeBtn","congratsYouTubeBtn"].forEach(id => { const el = document.getElementById(id); if (el) el.href = yt; });
-  ["headerTelegramBtn","stageTelegramBtn","congratsTelegramBtn"].forEach(id => { const el = document.getElementById(id); if (el) el.href = tg; });
-}
-
-function renderBroadcastConfig() {
-  syncExternalLinks();
-  const cfg = state.drawConfig || {};
-  const setVal = (id, v) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = v; };
-  setVal("tiktokLiveUrlInput", cfg.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL);
-  setVal("youtubeLiveUrlInput", cfg.youtubeLiveUrl || DEFAULT_YOUTUBE_LIVE_URL);
-  setVal("telegramGroupUrlInput", cfg.telegramGroupUrl || DEFAULT_TELEGRAM_GROUP_URL);
-  setVal("liveStreamUrlInput", cfg.liveStreamUrl || "");
-  setVal("recordedMediaUrlInput", cfg.recordedMediaUrl || "");
-  const box = document.getElementById("liveStreamContainer");
-  if (box) {
-    const n = normalizeBroadcastUrl(cfg.liveStreamUrl);
-    if (n.kind === "iframe") { box.style.padding = "0"; box.innerHTML = `<iframe src="${esc(n.url)}" style="width:100%;height:240px;border:0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`; }
-    else if (n.kind === "external") { box.style.padding = "18px"; box.innerHTML = `<div class="pill live"><span class="live-dot"></span> External Live Link</div><a href="${esc(n.url)}" target="_blank" rel="noopener noreferrer"><button type="button" class="tiktok">Open Live Room</button></a>`; }
-    else { box.style.padding = "18px"; box.innerHTML = `<span>No embedded stream active yet. Use the TikTok LIVE, YouTube LIVE, or Telegram buttons above.</span>`; }
-  }
-  const v = document.getElementById("recordedAnnouncementVideo");
-  if (v) { const next = /^https:\/\//i.test(cfg.recordedMediaUrl || "") ? cfg.recordedMediaUrl : ""; if (v.getAttribute("src") !== next) v.src = next; }
-}
-
-window.saveBroadcastConfig = async () => {
-  if (!isAdmin()) return alert("Admin access required.");
-  await persistDrawConfig({
-    tiktokLiveUrl: safeExternalUrl(document.getElementById("tiktokLiveUrlInput").value, DEFAULT_TIKTOK_LIVE_URL),
-    youtubeLiveUrl: safeExternalUrl(document.getElementById("youtubeLiveUrlInput").value, DEFAULT_YOUTUBE_LIVE_URL),
-    telegramGroupUrl: safeExternalUrl(document.getElementById("telegramGroupUrlInput").value, DEFAULT_TELEGRAM_GROUP_URL),
-    liveStreamUrl: document.getElementById("liveStreamUrlInput").value.trim(),
-    recordedMediaUrl: document.getElementById("recordedMediaUrlInput").value.trim()
-  });
-  renderBroadcastConfig();
-};
-
-window.playRecordedAnnouncement = () => { const v = document.getElementById("recordedAnnouncementVideo"); playFanfareTone(); if (v?.src) { v.currentTime = 0; v.play().catch(() => {}); } };
-window.selectPaymentMethod = (m) => {
-  if (!PAYMENT_ACCOUNTS[m]) return; selectedPaymentMethod = m;
-  document.querySelectorAll(".pay-btn").forEach(b => b.classList.toggle("active", b.dataset.method === m));
-  const a = PAYMENT_ACCOUNTS[m];
-  document.getElementById("payMethodLabel").innerHTML = `Send payment via <b>${esc(a.label)}</b> to:`;
-  document.getElementById("payAccountNumber").textContent = a.number;
-  document.getElementById("payAccountName").innerHTML = `Account Name: <b>${esc(a.name)}</b>`;
-};
-window.copyPaymentAccount = async () => {
-  const num = PAYMENT_ACCOUNTS[selectedPaymentMethod]?.number || "", btn = document.getElementById("copyPayAcctBtn");
-  try { await navigator.clipboard.writeText(num); btn.textContent = "Copied!"; } catch { prompt("Copy account number:", num); }
-  setTimeout(() => { btn.textContent = "Copy Account"; }, 1800);
-};
-window.setDrawVisualMode = (mode) => {
-  drawVisualMode = mode === "wheel" ? "wheel" : "bottle";
-  document.getElementById("modeBottleBtn").classList.toggle("active", drawVisualMode === "bottle");
-  document.getElementById("modeWheelBtn").classList.toggle("active", drawVisualMode === "wheel");
-  document.getElementById("bottleArena").classList.toggle("hidden", drawVisualMode !== "bottle");
-  document.getElementById("wheelArena").classList.toggle("hidden", drawVisualMode !== "wheel");
-  if (drawVisualMode === "wheel") drawWheelFrame(["DS","001","002","003","004","005"], wheelRotationRad);
-};
-
-function drawWheelFrame(labels, angleRad = 0) {
-  const canvas = document.getElementById("drawWheelCanvas"); if (!canvas) return;
-  const ctx = canvas.getContext("2d"), cx = canvas.width/2, cy = canvas.height/2, r = cx-4;
-  const list = labels.length ? labels.slice(0,12) : ["DS","—"];
-  const colors = ["#1d4ed8","#d97706","#0f766e","#7c3aed","#b91c1c","#0369a1"];
-  const slice = (Math.PI*2)/list.length;
-  ctx.clearRect(0,0,canvas.width,canvas.height); ctx.save(); ctx.translate(cx,cy); ctx.rotate(angleRad);
-  list.forEach((lbl,i) => {
-    const s = i*slice, e = s+slice;
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,r,s,e); ctx.closePath();
-    ctx.fillStyle = colors[i%colors.length]; ctx.fill(); ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.save(); ctx.rotate(s+slice/2); ctx.textAlign = "right"; ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui,sans-serif"; ctx.fillText(String(lbl).slice(-6), r-10, 4); ctx.restore();
-  });
-  ctx.beginPath(); ctx.arc(0,0,16,0,Math.PI*2); ctx.fillStyle = "#0f172a"; ctx.fill(); ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
-}
-
-function playDrawAnimation(candidates, durationMs = 3400) {
-  return new Promise((resolve) => {
-    const labels = candidates.map(c => c.ticket), stageTicket = document.getElementById("stageTicket");
-    const stageWinner = document.getElementById("stageWinnerName"), chamber = document.getElementById("bottleArena");
-    playFanfareTone();
-    stageWinner.textContent = drawVisualMode === "wheel" ? "Spinning the wheel... good luck!" : "Shaking the draw bottle... good luck!";
-    if (drawVisualMode === "bottle") {
-      chamber.innerHTML = labels.slice(0,9).map(t => `<div class="draw-ball bounce">${esc(t.slice(-4))}</div>`).join("");
-      chamber.classList.add("shaking");
-      const start = performance.now(), iv = setInterval(() => {
-        stageTicket.textContent = labels[cryptoRandomInt(labels.length)];
-        if (performance.now()-start >= durationMs) { clearInterval(iv); chamber.classList.remove("shaking"); chamber.querySelectorAll(".draw-ball").forEach(b=>b.classList.remove("bounce")); resolve(); }
-      }, 90);
-    } else {
-      const startA = wheelRotationRad, target = Math.PI*2*7 + (cryptoRandomInt(360)*Math.PI)/180, start = performance.now();
-      const frame = (now) => {
-        const t = Math.min(1,(now-start)/durationMs), eased = 1-Math.pow(1-t,3);
-        wheelRotationRad = startA + target*eased; drawWheelFrame(labels, wheelRotationRad);
-        if (t<1) { stageTicket.textContent = labels[cryptoRandomInt(labels.length)]; requestAnimationFrame(frame); } else resolve();
-      };
-      requestAnimationFrame(frame);
-    }
-  });
-}
-
-function launchConfetti() {
-  const layer = document.getElementById("confettiLayer"); if (!layer) return; layer.innerHTML = "";
-  const colors = ["#fde047","#38bdf8","#4ade80","#f472b6","#fb923c","#ffffff"];
-  for (let i=0;i<42;i++) {
-    const el = document.createElement("div"); el.className = "confetti-piece";
-    el.style.left = Math.random()*100+"vw"; el.style.background = colors[i%colors.length];
-    el.style.animationDuration = (2.2+Math.random()*2.2)+"s"; el.style.animationDelay = (Math.random()*0.4)+"s";
-    layer.appendChild(el);
-  }
-}
-
-window.showCongratsOverlay = (w) => {
-  syncExternalLinks();
-  document.getElementById("congratsTicket").textContent = w.ticket || "—";
-  document.getElementById("congratsWinnerName").textContent = w.winnerName || "Winner";
-  document.getElementById("congratsPrizeName").textContent = w.poolName || "Prize Category";
-  document.getElementById("congratsVerifyCode").textContent = `Verification Code: ${w.code || "—"}`;
-  document.getElementById("congratsModal").classList.remove("hidden");
-  launchConfetti(); playFanfareTone(); speakWinner(w);
-  const v = document.getElementById("recordedAnnouncementVideo"); if (v?.src) v.play().catch(()=>{});
-};
-window.closeCongratsModal = () => { document.getElementById("congratsModal").classList.add("hidden"); document.getElementById("confettiLayer").innerHTML = ""; };
-
-function parseFirebaseConfig(raw) {
-  if (!raw?.trim()) return null;
-  try { return JSON.parse(raw.trim()); }
-  catch {
-    return JSON.parse(raw.trim().replace(/const\s+firebaseConfig\s*=\s*/i,"").replace(/;\s*$/,"").replace(/([a-zA-Z0-9_]+)\s*:/g,'"$1":').replace(/'/g,'"').replace(/,\s*}/g,"}"));
-  }
-}
-
-function cleanupListeners() {
-  unsubscribers.forEach(fn => { try { fn(); } catch {} }); unsubscribers = [];
-  if (adminPaymentsUnsub) { try { adminPaymentsUnsub(); } catch {} adminPaymentsUnsub = null; }
-}
-
-function attachAdminPaymentsListener() {
-  if (adminPaymentsUnsub) { try { adminPaymentsUnsub(); } catch {} adminPaymentsUnsub = null; }
-  if (!isFirebaseConnected || !db || !isFirebaseAdmin) { ticketPaymentsMap = {}; return; }
-  adminPaymentsUnsub = onSnapshot(collection(db, "ticket_payments"), (snap) => {
-    const map = {};
-    snap.docs.forEach(d => { map[d.id] = d.data(); });
-    ticketPaymentsMap = map;
-    renderParticipants();
-  }, (err) => console.warn("Private payments listener:", err.message));
-}
-
-function syncLatestWinnerToStage() {
-  if (!state.winners.length) return;
-  const l = state.winners[0];
-  document.getElementById("stagePrizeBadge").textContent = l.poolName || "PRIZE STAGE";
-  document.getElementById("stageTicket").textContent = l.ticket || "— — —";
-  document.getElementById("stageWinnerName").textContent = `${l.winnerName || "Winner"}${l.country && l.country !== "—" ? " ("+l.country+")" : ""}`;
-  document.getElementById("stageVerifyCode").textContent = `Verification Code: ${l.code || "—"} • ${l.drawnAt || ""}`;
-}
-
-async function initFirebaseFromStorage() {
-  cleanupListeners(); isFirebaseConnected = false; isFirebaseAdmin = false; showSyncError("");
-  const rawCfg = localStorage.getItem(FB_CONFIG_KEY);
-  const cfg = rawCfg ? parseFirebaseConfig(rawCfg) : DEFAULT_FIREBASE_CONFIG;
-  if (!cfg?.apiKey || !cfg?.projectId) { renderAll(); return; }
-
-  try {
-    const app = getApps().length ? getApps()[0] : initializeApp(cfg);
-    auth = getAuth(app); db = getFirestore(app); isFirebaseConnected = true;
-
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) { isFirebaseAdmin = false; attachAdminPaymentsListener(); renderAll(); return; }
-      try {
-        const snap = await getDoc(doc(db, "users", user.uid));
-        const role = snap.exists() ? String(snap.data()?.role || "").trim() : "";
-        isFirebaseAdmin = ADMIN_ROLES.includes(role);
-      } catch { isFirebaseAdmin = false; }
-      attachAdminPaymentsListener();
-      renderAll();
-    });
-
-    unsubscribers.push(onSnapshot(collection(db, "pools"), (snap) => {
-      const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      if (items.length) { state.pools = items; saveState(); renderAll(); }
-    }, (err) => showSyncError(`Pools listener error (${err.code || "error"}): ${err.message}`)));
-
-    unsubscribers.push(onSnapshot(collection(db, "tickets"), (snap) => {
-      showSyncError("");
-      const items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      items.sort((a,b) => Number(a.seq??0) - Number(b.seq??0) || String(a.ticket).localeCompare(String(b.ticket)));
-      state.participants = items;
-      saveState();
-
-      const availTotal = items.filter(t => t.status === "Available").length;
-      const pickSelect = document.getElementById("pickPoolSelect");
-      const currentPoolId = pickSelect?.value;
-      const hasCurrentPoolTickets = items.some(t => t.poolId === currentPoolId);
-      if (!hasCurrentPoolTickets && items.length) {
-        const firstPoolWithTickets = items[0].poolId;
-        if (firstPoolWithTickets && pickSelect) pickSelect.value = firstPoolWithTickets;
-      }
-      lastCloudSummary = `Cloud live: ${availTotal} available / ${items.length} total tickets`;
-      renderAll();
-    }, (err) => {
-      const code = err?.code || "error";
-      lastCloudSummary = `Live sync blocked (${code})`;
-      showSyncError(`Tickets live sync blocked (${code}): ${err.message}. Verify Firestore Rules are published and allow read on /tickets.`);
-      renderAll();
-    }));
-
-    unsubscribers.push(onSnapshot(collection(db, "winners"), (snap) => {
-      const wins = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      wins.sort((a,b) => (b.drawnAtMs||0)-(a.drawnAtMs||0));
-      state.winners = wins; saveState(); syncLatestWinnerToStage(); renderAll();
-    }, (err) => showSyncError(`Winners listener error: ${err.message}`)));
-
-    unsubscribers.push(onSnapshot(doc(db, "settings", "drawConfig"), (snap) => {
-      if (!snap.exists()) return;
-      const d = snap.data();
-      state.drawConfig = {
-        drawStatus: d.drawStatus || "idle", activePoolId: d.activePoolId || state.pools[0]?.id || "pool_car",
-        drawStartAtMs: d.drawStartAtMs || null, countdownTriggeredByTicket: Boolean(d.countdownTriggeredByTicket),
-        tiktokLiveUrl: d.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL, youtubeLiveUrl: d.youtubeLiveUrl || DEFAULT_YOUTUBE_LIVE_URL,
-        telegramGroupUrl: d.telegramGroupUrl || DEFAULT_TELEGRAM_GROUP_URL, liveStreamUrl: d.liveStreamUrl || "", recordedMediaUrl: d.recordedMediaUrl || ""
-      };
-      if (typeof d.rules === "string" && d.rules.trim()) { state.rules = d.rules; document.getElementById("rulesText").value = d.rules; }
-      if (typeof d.rulesAm === "string" && d.rulesAm.trim()) { state.rulesAm = d.rulesAm; document.getElementById("rulesTextAm").value = d.rulesAm; }
-      if (d.currency) { state.currency = d.currency; currencySelect.value = d.currency; }
-      if (d.lang) { state.lang = d.lang; langSelect.value = d.lang; }
-      saveState(); renderAll();
-    }, (err) => console.warn("Settings listener:", err.message)));
-
-    renderAll();
-  } catch (err) {
-    console.error("Firebase init failed:", err);
-    showSyncError(`Firebase init failed: ${err.message}`);
-    isFirebaseConnected = false; isFirebaseAdmin = false; renderAll();
-  }
-}
-
-window.closeAuthModal = () => { document.getElementById("authModal").classList.add("hidden"); document.getElementById("authError").textContent = ""; };
-window.closeFbModal = () => { document.getElementById("fbModal").classList.add("hidden"); document.getElementById("fbConfigMsg").textContent = ""; };
-window.closeVoucherModal = () => { document.getElementById("voucherModal").classList.add("hidden"); };
-
-document.getElementById("fbConfigBtn").addEventListener("click", () => {
-  document.getElementById("fbConfigTextarea").value = localStorage.getItem(FB_CONFIG_KEY) || JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
-  document.getElementById("fbModal").classList.remove("hidden");
-});
-document.getElementById("saveFbBtn").addEventListener("click", () => {
-  const msg = document.getElementById("fbConfigMsg");
-  try {
-    const parsed = parseFirebaseConfig(document.getElementById("fbConfigTextarea").value);
-    if (!parsed?.apiKey || !parsed?.projectId) throw new Error("Missing apiKey or projectId");
-    localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(parsed, null, 2));
-    msg.style.color = "var(--ok)"; msg.textContent = "Saved! Reloading..."; setTimeout(() => location.reload(), 400);
-  } catch (e) { msg.style.color = "var(--bad)"; msg.textContent = e.message; }
-});
-document.getElementById("clearFbBtn").addEventListener("click", () => { localStorage.removeItem(FB_CONFIG_KEY); location.reload(); });
-
-document.getElementById("authBtn").addEventListener("click", async () => {
-  if (isFirebaseConnected && auth?.currentUser) { await signOut(auth); return; }
-  if (!isFirebaseConnected && localAdminUnlocked) { localAdminUnlocked = false; renderAll(); return; }
-  document.getElementById("authModal").classList.remove("hidden");
-  document.getElementById("adminEmailInput").focus();
-});
-
-document.getElementById("submitAuthBtn").addEventListener("click", async () => {
-  const email = document.getElementById("adminEmailInput").value.trim(), pass = document.getElementById("adminPassInput").value.trim();
-  const errEl = document.getElementById("authError"); errEl.textContent = "";
-  if (isFirebaseConnected && auth) {
-    if (!email || !pass) { errEl.textContent = "Enter both email and password."; return; }
-    try { await signInWithEmailAndPassword(auth, email, pass); closeAuthModal(); }
-    catch (e) { errEl.textContent = "Sign-in failed: " + e.message; }
-  } else {
-    if (pass === (state.localPin || "1234")) { localAdminUnlocked = true; closeAuthModal(); renderAll(); }
-    else errEl.textContent = "Invalid local PIN (default is 1234).";
-  }
-});
-
-function applyRoleUI() {
-  const admin = isAdmin();
-  document.getElementById("syncBadge").textContent = isFirebaseConnected ? "Cloud: Firebase Live" : "Mode: Local";
-  document.getElementById("syncBadge").className = isFirebaseConnected ? "pill ok" : "pill info";
-  document.getElementById("roleBadge").textContent = admin ? "Role: Admin" : "Role: Participant";
-  document.getElementById("roleBadge").className = admin ? "pill gold" : "pill info";
-  document.getElementById("authBtn").textContent = isFirebaseConnected ? (auth?.currentUser ? "Sign Out" : "Admin Sign In") : (localAdminUnlocked ? "Lock Admin" : "Admin Sign In");
-  document.querySelectorAll(".admin-only").forEach(el => el.classList.toggle("hidden", !admin));
-  document.getElementById("rulesText").readOnly = !admin;
-  document.getElementById("rulesTextAm").readOnly = !admin;
-  const activeTab = document.querySelector(".tab.active");
-  if (!admin && activeTab?.classList.contains("admin-only")) document.querySelector('.tab[data-tab="drawTab"]').click();
-  renderWinners();
-}
-
-document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-  document.querySelectorAll(".tabpage").forEach(p => p.classList.add("hidden"));
-  btn.classList.add("active"); document.getElementById(btn.dataset.tab).classList.remove("hidden");
-}));
-
-const langSelect = document.getElementById("langSelect"), currencySelect = document.getElementById("currencySelect");
-langSelect.value = state.lang; currencySelect.value = state.currency;
-
-function applyLanguage() {
-  const t = I18N[state.lang] || I18N.am;
-  ["hdrTitle","hdrSub","overviewTitle","navDraw","navPools","navParticipants","navWinners","navRules","runDrawBtn","installBtn"]
-    .forEach(k => { const el = document.getElementById(k); if (el) el.textContent = t[k]; });
-}
-
-async function persistDrawConfig(partial = {}) {
-  state.drawConfig = { ...state.drawConfig, ...partial }; saveState();
-  if (isFirebaseConnected && db) {
-    try {
-      await setDoc(doc(db, "settings", "drawConfig"), {
-        lang: state.lang || "am", currency: state.currency || "ETB",
-        rules: state.rules ?? "", rulesAm: state.rulesAm ?? "",
-        drawStatus: state.drawConfig.drawStatus || "idle",
-        activePoolId: state.drawConfig.activePoolId || "pool_car",
-        drawStartAtMs: state.drawConfig.drawStartAtMs ?? null,
-        countdownTriggeredByTicket: Boolean(state.drawConfig.countdownTriggeredByTicket),
-        tiktokLiveUrl: state.drawConfig.tiktokLiveUrl || DEFAULT_TIKTOK_LIVE_URL,
-        youtubeLiveUrl: state.drawConfig.youtubeLiveUrl || DEFAULT_YOUTUBE_LIVE_URL,
-        telegramGroupUrl: state.drawConfig.telegramGroupUrl || DEFAULT_TELEGRAM_GROUP_URL,
-        liveStreamUrl: state.drawConfig.liveStreamUrl || "",
-        recordedMediaUrl: state.drawConfig.recordedMediaUrl || ""
-      }, { merge: true });
-    } catch (err) { console.warn("drawConfig update:", err.message); }
-  }
-}
-
-langSelect.addEventListener("change", () => { state.lang = langSelect.value; applyLanguage(); persistDrawConfig(); });
-currencySelect.addEventListener("change", () => { state.currency = currencySelect.value; renderAll(); persistDrawConfig(); });
-window.saveRules = () => { if (!isAdmin()) return; state.rules = document.getElementById("rulesText").value; state.rulesAm = document.getElementById("rulesTextAm").value; persistDrawConfig(); };
-
-async function startFiveMinuteCountdown(poolId, triggeredByTicket = false) {
-  await persistDrawConfig({ drawStatus: "countdown", activePoolId: poolId, drawStartAtMs: Date.now() + FIVE_MINUTES_MS, countdownTriggeredByTicket: triggeredByTicket });
-  updateCountdownUI();
-}
-
-function formatRemainingMs(ms) {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
-}
-
-async function executeDrawForPool(poolId, count = 1, excludeWon = true) {
-  const pool = state.pools.find(p => p.id === poolId) || state.pools[0]; if (!pool) return null;
-  const wonTickets = new Set(state.winners.map(w => w.ticket));
-  const candidates = state.participants.filter(p => (p.status === "Claimed" || p.status === "Eligible") && (!p.poolId || p.poolId === pool.id) && (!excludeWon || !wonTickets.has(p.ticket)));
-  if (!candidates.length) return null;
-  const poolCopy = [...candidates], picks = [], actualCount = Math.min(Math.max(1, count), poolCopy.length);
-  for (let i=0;i<actualCount;i++) { const idx = cryptoRandomInt(poolCopy.length); picks.push(poolCopy[idx]); poolCopy.splice(idx,1); }
-  await playDrawAnimation(candidates, 3400);
-  const nowMs = Date.now(), nowStr = new Date(nowMs).toLocaleString(), created = [];
-  for (const win of picks) {
-    const priv = ticketPaymentsMap[win.id] || {};
-    const winDoc = {
-      id: "win_" + nowMs + "_" + cryptoRandomInt(99999), drawnAt: nowStr, drawnAtMs: nowMs,
-      poolId: pool.id, poolName: pool.name, ticket: win.ticket, winnerName: win.name,
-      phone: priv.phone || "—", country: win.country || "—",
-      code: makeVerifyCode(win.ticket, pool.name), payoutStatus: "Pending Claim"
-    };
-    state.winners.unshift(winDoc); created.push(winDoc);
-    if (isFirebaseConnected && db) await setDoc(doc(db, "winners", winDoc.id), winDoc);
-  }
-  await persistDrawConfig({ drawStatus: "completed", activePoolId: pool.id, drawStartAtMs: null, countdownTriggeredByTicket: false });
-  const first = picks[0];
-  document.getElementById("stagePrizeBadge").textContent = pool.name;
-  document.getElementById("stageTicket").textContent = picks.length > 1 ? picks.map(x=>x.ticket).join(" • ") : first.ticket;
-  document.getElementById("stageWinnerName").textContent = picks.length > 1 ? `${picks.length} winners: ${picks.map(x=>x.name).join(", ")}` : `${first.name}${first.country ? " ("+first.country+")" : ""}`;
-  document.getElementById("stageVerifyCode").textContent = `Verification Code: ${created[0].code} • ${nowStr}`;
-  renderAll(); if (created.length) showCongratsOverlay(created[0]); return created;
-}
-
-function updateCountdownUI() {
-  const banner = document.getElementById("countdownBanner"), cfg = state.drawConfig || {};
-  if (cfg.drawStatus !== "countdown" || !cfg.drawStartAtMs) { banner.classList.add("hidden"); return; }
-  banner.classList.remove("hidden");
-  const pool = state.pools.find(p => p.id === cfg.activePoolId), remaining = cfg.drawStartAtMs - Date.now();
-  document.getElementById("countdownBadge").textContent = cfg.countdownTriggeredByTicket ? "ALL TICKETS CLAIMED — 5-MINUTE LIVE DRAW COUNTDOWN" : "LIVE DRAW SCHEDULED — 5-MINUTE NOTICE";
-  document.getElementById("countdownPoolTitle").textContent = `${pool ? pool.name : "Prize Pool"} — Live Draw Countdown`;
-  document.getElementById("countdownClock").textContent = formatRemainingMs(remaining);
-  if (remaining <= 0) {
-    document.getElementById("countdownClock").textContent = "00:00";
-    if (isAdmin() && autoDrawTriggeredForStartMs !== cfg.drawStartAtMs) {
-      autoDrawTriggeredForStartMs = cfg.drawStartAtMs;
-      executeDrawForPool(cfg.activePoolId, Math.max(1, Number(pool?.quota || 1)), true);
-    } else if (!isAdmin()) document.getElementById("countdownSub").textContent = "Countdown complete! Awaiting live draw execution from Admin.";
-  }
-}
-setInterval(updateCountdownUI, 1000);
-
-window.selectTicketTile = (ticketId) => {
-  const tkt = state.participants.find(p => p.id === ticketId); if (!tkt || tkt.status !== "Available") return;
-  selectedTicketId = ticketId; document.getElementById("claimSelectedTicket").value = tkt.ticket; renderTicketPicker();
-};
-
-document.getElementById("claimTicketBtn").addEventListener("click", async () => {
-  const name = document.getElementById("claimName").value.trim();
-  const phone = document.getElementById("claimPhone").value.trim();
-  const country = document.getElementById("claimCountry").value.trim();
-  const paymentRef = document.getElementById("claimPaymentRef").value.trim();
-  const msgEl = document.getElementById("claimMsg");
-  if (!selectedTicketId) { msgEl.style.color = "var(--bad)"; msgEl.textContent = "Please click an available ticket number first."; return; }
-  if (!name || !phone) { msgEl.style.color = "var(--bad)"; msgEl.textContent = "Please enter your Full Name and Phone / Contact."; return; }
-  if (!paymentRef) { msgEl.style.color = "var(--bad)"; msgEl.textContent = "Please enter your Transaction Reference / Receipt Number."; return; }
-
-  const nowMs = Date.now(), poolId = document.getElementById("pickPoolSelect").value;
-  const ticketPrice = Number(state.pools.find(p => p.id === poolId)?.ticketPrice || 0);
-
-  try {
-    let claimedObj = null, remaining = 0;
-    if (isFirebaseConnected && db) {
-      const tktRef = doc(db, "tickets", selectedTicketId);
-      const payRef = doc(db, "ticket_payments", selectedTicketId);
-      await runTransaction(db, async (tx) => {
-        const snap = await tx.get(tktRef);
-        if (!snap.exists()) throw new Error("Ticket no longer exists.");
-        const data = snap.data();
-        if (data.status !== "Available") throw new Error("This ticket was just claimed by someone else.");
-        const publicTicket = {
-          seq: data.seq, ticket: data.ticket, poolId: data.poolId,
-          status: "Claimed", name, country,
-          paymentMethod: selectedPaymentMethod, paymentStatus: "Pending Verification",
-          ticketPrice, claimedAtMs: nowMs
-        };
-        const privatePayment = {
-          ticketId: selectedTicketId, ticket: data.ticket, poolId: data.poolId,
-          name, phone, country, paymentMethod: selectedPaymentMethod,
-          paymentRef, ticketPrice, createdAtMs: nowMs
-        };
-        tx.set(tktRef, publicTicket);
-        tx.set(payRef, privatePayment);
-        claimedObj = { id: snap.id, ...publicTicket };
-      });
-      remaining = state.participants.map(p => p.id === selectedTicketId ? claimedObj : p).filter(p => p.poolId === poolId && p.status === "Available").length;
-    } else {
-      const idx = state.participants.findIndex(p => p.id === selectedTicketId);
-      if (idx < 0 || state.participants[idx].status !== "Available") throw new Error("Ticket is no longer available.");
-      state.participants[idx] = { ...state.participants[idx], status: "Claimed", name, country, paymentMethod: selectedPaymentMethod, paymentStatus: "Pending Verification", ticketPrice, claimedAtMs: nowMs };
-      ticketPaymentsMap[selectedTicketId] = { phone, paymentRef, paymentMethod: selectedPaymentMethod, ticketPrice };
-      claimedObj = state.participants[idx]; saveState();
-      remaining = state.participants.filter(p => p.poolId === poolId && p.status === "Available").length;
-    }
-    selectedTicketId = null; document.getElementById("claimSelectedTicket").value = ""; document.getElementById("claimPaymentRef").value = "";
-    msgEl.style.color = "var(--ok)"; msgEl.textContent = `Ticket ${claimedObj.ticket} claimed for ${name}! Payment ref submitted privately for Admin verification.`;
-    if (remaining === 0) { await startFiveMinuteCountdown(poolId, true); msgEl.textContent += " All numbers taken — 5-minute countdown started!"; }
-    renderAll();
-  } catch (err) { msgEl.style.color = "var(--bad)"; msgEl.textContent = err.message || "Could not claim ticket."; }
-});
-
-document.getElementById("lookupBtn").addEventListener("click", () => {
-  const q = document.getElementById("lookupInput").value.trim().toLowerCase(), out = document.getElementById("lookupResult");
-  if (!q) { out.innerHTML = `<span class="muted">Enter a ticket number or verification code.</span>`; return; }
-  const w = state.winners.find(x => String(x.ticket||"").toLowerCase()===q || String(x.code||"").toLowerCase()===q);
-  if (w) { out.innerHTML = `<div class="item-box" style="border-color:#f59e0b;background:#fffbeb;margin:0"><div><span class="pill gold">WINNER VERIFIED</span> <b>Ticket ${esc(w.ticket)}</b> — ${esc(w.winnerName)} (${esc(w.poolName)})<div class="muted">Code: <code>${esc(w.code)}</code> · Payout: <b>${esc(w.payoutStatus)}</b></div></div></div>`; return; }
-  const t = state.participants.find(p => String(p.ticket||"").toLowerCase()===q);
-  if (t) {
-    const pName = state.pools.find(p => p.id === t.poolId)?.name || "All Pools", avail = t.status === "Available";
-    out.innerHTML = `<div class="item-box" style="margin:0"><div><span class="pill ${avail?"ok":"info"}">${esc(t.status)}</span> <b>Ticket ${esc(t.ticket)}</b>${!avail&&t.name?` — Claimed by ${esc(t.name)}`:""}<div class="muted">Prize Pool: ${esc(pName)}${!avail&&t.paymentStatus?` · Payment: <b>${esc(t.paymentStatus)}</b>`:""}</div></div></div>`; return;
-  }
-  out.innerHTML = `<span class="pill info">Not Found</span> <span class="muted">No ticket or winner matched "${esc(q)}".</span>`;
-});
-document.getElementById("clearLookupBtn").addEventListener("click", () => { document.getElementById("lookupInput").value = ""; document.getElementById("lookupResult").innerHTML = ""; });
-
-document.getElementById("poolForm").addEventListener("submit", async (e) => {
-  e.preventDefault(); if (!isAdmin()) return alert("Admin access required.");
-  const name = document.getElementById("poolName").value.trim(), type = document.getElementById("poolType").value;
-  const value = Number(document.getElementById("poolValue").value || 0), quota = Math.max(1, Number(document.getElementById("poolQuota").value || 1));
-  const ticketPrice = Math.max(0, Number(document.getElementById("poolTicketPrice").value || 0));
-  if (!name) return;
-  const newPool = { id: "pool_"+Date.now()+"_"+cryptoRandomInt(999), name, type, value, quota, ticketPrice };
-  state.pools.push(newPool); saveState();
-  if (isFirebaseConnected && db) await setDoc(doc(db, "pools", newPool.id), newPool);
-  e.target.reset(); document.getElementById("poolQuota").value = 1; document.getElementById("poolTicketPrice").value = 50; renderAll();
-});
-
-window.deletePool = async (id) => {
-  if (!isAdmin()) return alert("Admin access required.");
-  if (state.pools.length <= 1) return alert("At least one prize category must remain.");
-  state.pools = state.pools.filter(p => p.id !== id); saveState();
-  if (isFirebaseConnected && db) await deleteDoc(doc(db, "pools", id));
-  renderAll();
-};
-
-async function deleteTicketsInBatches(items) {
-  if (!isFirebaseConnected || !db) return;
-  for (let i = 0; i < items.length; i += 200) {
-    const chunk = items.slice(i, i + 200);
-    const batch = writeBatch(db);
-    chunk.forEach(item => {
-      batch.delete(doc(db, "tickets", item.id));
-      batch.delete(doc(db, "ticket_payments", item.id));
-    });
-    await batch.commit();
-  }
-}
-
-document.getElementById("generateTicketsForm").addEventListener("submit", async (e) => {
-  e.preventDefault(); if (!isAdmin()) return alert("Admin access required.");
-  const poolId = document.getElementById("genPool").value || state.pools[0]?.id;
-  const prefix = (document.getElementById("genPrefix").value || "TKT-").trim();
-  const startNum = Math.max(1, Number(document.getElementById("genStart").value || 1));
-  const count = Math.min(500, Math.max(1, Number(document.getElementById("genCount").value || 20)));
-  const msgEl = document.getElementById("participantMsg");
-  const existing = new Set(state.participants.map(p => String(p.ticket).toLowerCase()));
-  const newRecords = [];
-
-  for (let i = 0; i < count; i++) {
-    const num = startNum + i, ticketCode = `${prefix}${String(num).padStart(3,"0")}`;
-    if (existing.has(ticketCode.toLowerCase())) continue;
-    const docId = `tkt_${poolId}_${num}_${cryptoRandomInt(9999)}`;
-    newRecords.push({ id: docId, seq: num, ticket: ticketCode, name: "", country: "", poolId, status: "Available", paymentStatus: "", claimedAtMs: null });
-    existing.add(ticketCode.toLowerCase());
-  }
-
-  if (!newRecords.length) {
-    msgEl.style.color = "var(--bad)";
-    msgEl.textContent = "All those ticket numbers already exist! Increase Start Number or Clear first.";
+async function initFirebaseIfEnabled() {
+  if (!USE_FIREBASE) {
+    $("liveStatus").textContent = "● Demo Mode (Local)";
     return;
   }
+  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+  const firestore = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+  const fstorage = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js");
 
-  msgEl.style.color = "var(--info)";
-  msgEl.textContent = `Saving ${newRecords.length} ticket(s) to Firebase...`;
+  const app = initializeApp(firebaseConfig);
+  db = { ...firestore, instance: firestore.getFirestore(app) };
+  storage = { ...fstorage, instance: fstorage.getStorage(app) };
+  $("liveStatus").textContent = "● Firebase Live";
 
-  try {
-    if (isFirebaseConnected && db) {
-      for (let i = 0; i < newRecords.length; i += 400) {
-        const batch = writeBatch(db);
-        newRecords.slice(i, i + 400).forEach(rec => batch.set(doc(db, "tickets", rec.id), rec));
-        await batch.commit();
-      }
-    }
-    state.participants.push(...newRecords);
-    state.participants.sort((a,b) => Number(a.seq??0)-Number(b.seq??0));
-    saveState();
-    const pickSelect = document.getElementById("pickPoolSelect");
-    if (pickSelect) pickSelect.value = poolId;
-    msgEl.style.color = "var(--ok)";
-    msgEl.textContent = `Generated ${newRecords.length} available ticket(s) in Cloud! Customers can see them immediately.`;
-    renderAll();
-  } catch (err) {
-    console.error("Generate tickets error:", err);
-    msgEl.style.color = "var(--bad)";
-    msgEl.textContent = `FAILED to save to Firebase (${err.code || "error"}): ${err.message}`;
-  }
-});
-
-document.getElementById("clearPoolTicketsBtn").addEventListener("click", async () => {
-  if (!isAdmin()) return alert("Admin access required.");
-  const poolId = document.getElementById("genPool").value;
-  const toRemove = state.participants.filter(p => p.poolId === poolId);
-  if (!toRemove.length || !confirm(`Delete ${toRemove.length} ticket(s) in this pool?`)) return;
-  const msgEl = document.getElementById("participantMsg");
-  msgEl.style.color = "var(--info)"; msgEl.textContent = `Clearing ${toRemove.length} ticket(s)...`;
-  try {
-    await deleteTicketsInBatches(toRemove);
-    state.participants = state.participants.filter(p => p.poolId !== poolId); saveState();
-    msgEl.style.color = "var(--ok)"; msgEl.textContent = `Cleared ${toRemove.length} ticket(s) from the selected pool.`;
-    renderAll();
-  } catch (err) {
-    msgEl.style.color = "var(--bad)"; msgEl.textContent = `Clear failed (${err.code || "error"}): ${err.message}`;
-  }
-});
-
-document.getElementById("clearAllTicketsBtn").addEventListener("click", async () => {
-  if (!isAdmin()) return alert("Admin access required.");
-  const toRemove = [...state.participants];
-  if (!toRemove.length || !confirm(`Delete ALL ${toRemove.length} tickets across EVERY prize pool?`)) return;
-  const msgEl = document.getElementById("participantMsg");
-  msgEl.style.color = "var(--info)"; msgEl.textContent = `Clearing ALL ${toRemove.length} tickets...`;
-  try {
-    await deleteTicketsInBatches(toRemove);
-    state.participants = []; saveState();
-    msgEl.style.color = "var(--ok)"; msgEl.textContent = `Cleared ALL ${toRemove.length} tickets successfully!`;
-    renderAll();
-  } catch (err) {
-    msgEl.style.color = "var(--bad)"; msgEl.textContent = `Clear ALL failed (${err.code || "error"}): ${err.message}`;
-  }
-});
-
-window.toggleTicketPaymentStatus = async (ticketId) => {
-  if (!isAdmin()) return alert("Admin access required.");
-  const tkt = state.participants.find(p => p.id === ticketId); if (!tkt) return;
-  const next = tkt.paymentStatus === "Verified" ? "Pending Verification" : "Verified";
-  tkt.paymentStatus = next; saveState();
-  if (isFirebaseConnected && db) await updateDoc(doc(db, "tickets", ticketId), { paymentStatus: next });
-  renderParticipants();
-};
-
-window.removeParticipant = async (id) => {
-  if (!isAdmin()) return alert("Admin access required.");
-  state.participants = state.participants.filter(p => p.id !== id); saveState();
-  if (isFirebaseConnected && db) { await deleteDoc(doc(db, "tickets", id)); await deleteDoc(doc(db, "ticket_payments", id)).catch(()=>{}); }
-  renderAll();
-};
-
-document.getElementById("runDrawBtn").addEventListener("click", async () => {
-  if (!isAdmin()) return alert("Admin access required.");
-  const res = await executeDrawForPool(document.getElementById("drawPoolSelect").value, Math.max(1, Number(document.getElementById("drawCountInput").value || 1)), document.getElementById("excludePreviousWinners").checked);
-  if (!res?.length) alert("No claimed/eligible tickets available for this prize draw.");
-});
-document.getElementById("start5MinBtn").addEventListener("click", async () => { if (!isAdmin()) return alert("Admin access required."); await startFiveMinuteCountdown(document.getElementById("drawPoolSelect").value, false); });
-document.getElementById("clearStageBtn").addEventListener("click", async () => {
-  document.getElementById("stagePrizeBadge").textContent = "PRIZE STAGE";
-  document.getElementById("stageTicket").textContent = "— — —";
-  document.getElementById("stageWinnerName").textContent = "Ready for next draw";
-  document.getElementById("stageVerifyCode").textContent = "Verification Code: —";
-  if (isAdmin()) await persistDrawConfig({ drawStatus: "idle", drawStartAtMs: null, countdownTriggeredByTicket: false });
-});
-
-window.togglePayoutStatus = async (winnerId) => {
-  if (!isAdmin()) return alert("Only Admin can update payout status.");
-  const w = state.winners.find(x => x.id === winnerId); if (!w) return;
-  w.payoutStatus = w.payoutStatus === "Pending Claim" ? "Claimed / Delivered" : "Pending Claim"; saveState();
-  if (isFirebaseConnected && db) await updateDoc(doc(db, "winners", winnerId), { payoutStatus: w.payoutStatus });
-  renderWinners();
-};
-
-window.openVoucherModal = (winnerId) => {
-  const w = state.winners.find(x => x.id === winnerId); if (!w) return;
-  document.getElementById("voucherContent").innerHTML = `
-    <div style="text-align:center;margin-bottom:10px"><div class="pill gold">DS MULTI-PRIZE DRAW HUB</div><h2 style="margin:8px 0 2px;color:var(--brand2)">Official Winner Claim Voucher</h2><div class="muted">Drawn on ${esc(w.drawnAt)}</div></div>
-    <hr style="border:0;border-top:1px solid #e5e7eb;margin:10px 0">
-    <p><b>Prize Category:</b> ${esc(w.poolName)}</p>
-    <p><b>Winning Ticket:</b> <span class="pill gold">${esc(w.ticket)}</span></p>
-    <p><b>Winner Name:</b> ${esc(w.winnerName)}</p>
-    ${isAdmin() ? `<p><b>Contact & Region:</b> ${esc(w.phone)} · ${esc(w.country)}</p>` : ""}
-    <p><b>Verification Code:</b> <code>${esc(w.code)}</code></p>
-    <p><b>Payout Status:</b> ${esc(w.payoutStatus)}</p>`;
-  document.getElementById("voucherModal").classList.remove("hidden");
-};
-
-window.renderTicketPicker = () => {
-  const poolId = document.getElementById("pickPoolSelect").value || state.pools[0]?.id;
-  document.getElementById("pickPriceBadge").textContent = fmtMoney(state.pools.find(p => p.id === poolId)?.ticketPrice ?? 0);
-  const poolTickets = state.participants.filter(p => p.poolId === poolId);
-  const availCount = poolTickets.filter(p => p.status === "Available").length;
-  const totalAvail = state.participants.filter(p => p.status === "Available").length;
-  const suffix = lastCloudSummary ? ` · ${lastCloudSummary}` : ` · ${totalAvail} total available`;
-  document.getElementById("pickAvailabilitySummary").textContent = `${availCount} of ${poolTickets.length} ticket(s) available in pool${suffix}`;
-  document.getElementById("ticketPickerGrid").innerHTML = poolTickets.length
-    ? poolTickets.map(t => {
-        const isAvail = t.status === "Available", sel = isAvail && t.id === selectedTicketId;
-        const cls = ["tkt-tile", sel ? "selected" : "", !isAvail ? "claimed" : ""].filter(Boolean).join(" ");
-        return `<button type="button" class="${cls}" ${isAvail ? `onclick="selectTicketTile('${esc(t.id)}')"` : "disabled"}>${esc(t.ticket)}</button>`;
-      }).join("")
-    : `<div class="muted">No ticket numbers generated for this prize pool yet.${totalAvail > 0 ? ` (${totalAvail} available in other pools — switch Prize Category above.)` : ""}</div>`;
-};
-
-function renderPools() {
-  ["drawPoolSelect","genPool","pickPoolSelect"].forEach(id => {
-    const sel = document.getElementById(id); if (!sel) return;
-    const prev = sel.value;
-    sel.innerHTML = state.pools.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
-    if (state.pools.some(p => p.id === prev)) sel.value = prev;
+  db.onSnapshot(db.doc(db.instance, "stories", "active"), (snap) => {
+    if (snap.exists()) { state.story = { ...state.story, ...snap.data() }; renderAll(); }
   });
-  document.getElementById("poolsList").innerHTML = state.pools.map(p => `
-    <div class="item-box">
-      <div><b>${esc(p.name)}</b> <span class="pill info">${esc(p.type)}</span>
-        <div class="muted">Value: <b>${fmtMoney(p.value)}</b> · Ticket Price: <b>${fmtMoney(p.ticketPrice??0)}</b> · Quota: <b>${p.quota}</b></div>
-      </div>
-      <button type="button" class="danger" onclick="deletePool('${esc(p.id)}')">Remove</button>
-    </div>`).join("");
-  const pid = document.getElementById("drawPoolSelect").value, ex = document.getElementById("excludePreviousWinners").checked;
-  const won = new Set(state.winners.map(w => w.ticket));
-  const eligible = state.participants.filter(p => (p.status==="Claimed"||p.status==="Eligible") && (!p.poolId||p.poolId===pid) && (!ex||!won.has(p.ticket)));
-  document.getElementById("eligibleCountHint").textContent = `Claimed/eligible tickets in selected pool: ${eligible.length}`;
-  renderTicketPicker();
+  db.onSnapshot(db.query(db.collection(db.instance, "news"), db.orderBy("createdAt", "desc")), (snap) => {
+    state.news = snap.docs.map((d) => d.data()); renderNews();
+  });
+  db.onSnapshot(db.query(db.collection(db.instance, "winners"), db.orderBy("createdAt", "desc")), (snap) => {
+    state.winners = snap.docs.map((d) => d.data()); renderWinners();
+  });
 }
 
-window.renderDrawStage = () => renderPools();
+function notify(message, type = "info") {
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  state.alerts.unshift({ type, message, time });
+  if (state.alerts.length > 30) state.alerts.pop();
+  saveState();
+  renderAlerts();
 
-window.renderParticipants = () => {
-  const q = (document.getElementById("pSearch")?.value || "").trim().toLowerCase();
-  const poolMap = Object.fromEntries(state.pools.map(p => [p.id, p.name]));
-  const rows = state.participants.filter(p => {
-    const priv = ticketPaymentsMap[p.id] || {};
-    return !q || [p.ticket, p.name, p.country, priv.phone, priv.paymentRef, p.paymentMethod, p.status, poolMap[p.poolId]||""].join(" ").toLowerCase().includes(q);
+  const toast = document.createElement("div");
+  toast.className = `toast ${type}`;
+  toast.textContent = message;
+  $("toastContainer").appendChild(toast);
+  setTimeout(() => toast.remove(), 5000);
+
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("DS Story", { body: message });
+  }
+}
+
+$("btnEnableNotif").addEventListener("click", async () => {
+  if (!("Notification" in window)) return alert("ይህ ብራውዘር ማሳወቂያን አይደግፍም።");
+  const perm = await Notification.requestPermission();
+  if (perm === "granted") notify("የብራውዘር ማሳወቂያ በርቷል! ✅");
+});
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+    btn.classList.add("active");
+    $(btn.dataset.tab).classList.add("active");
+    if (btn.dataset.tab === "newsTab") { unreadNews = 0; $("newsUnread").textContent = "0"; }
   });
-  document.getElementById("participantsBody").innerHTML = rows.map(p => {
-    const avail = p.status === "Available", priv = ticketPaymentsMap[p.id] || {};
-    const payInfo = priv.paymentRef ? `<div class="muted">${esc(priv.paymentMethod||p.paymentMethod||"")} • <code>${esc(priv.paymentRef)}</code></div>` : "";
-    const verifyBtn = !avail ? `<button type="button" class="secondary" style="padding:5px 9px;font-size:12px;margin-right:4px" onclick="toggleTicketPaymentStatus('${esc(p.id)}')">${p.paymentStatus==="Verified"?"Verified":"Verify Payment"}</button>` : "";
-    return `<tr>
-      <td><b>${esc(p.ticket)}</b></td>
-      <td><span class="pill ${avail?"info":"ok"}">${esc(p.status)}</span></td>
-      <td>${esc(p.name||"—")}</td>
-      <td>${esc(priv.phone||"—")}<br><span class="muted">${esc(p.country||"—")}</span>${payInfo}</td>
-      <td>${esc(poolMap[p.poolId]||"All Pools")}</td>
-      <td>${verifyBtn}<button type="button" class="danger" style="padding:5px 9px;font-size:12px" onclick="removeParticipant('${esc(p.id)}')">Delete</button></td>
-    </tr>`;
-  }).join("") || `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px">No tickets generated yet.</td></tr>`;
-};
+});
+
+$("btnBuyTicket").addEventListener("click", async () => {
+  const remaining = Math.max(0, state.story.totalTickets - state.story.soldTickets);
+  if (remaining <= 0) return notify("ሁሉም ቲኬቶች ተሽጠው አልቀዋል!", "danger");
+
+  const buyer = $("buyerName").value.trim() || "ተሳታፊ";
+  const code = $("ticketCodeInput").value.trim() || `T-${String(state.story.soldTickets + 1).padStart(3, "0")}`;
+  state.story.soldTickets += 1;
+  const newRemaining = Math.max(0, state.story.totalTickets - state.story.soldTickets);
+  saveState();
+  renderAll();
+
+  const msg = `🎟️ ቲኬት ${code} (${buyer}) ተቆርጧል — ${newRemaining} ቲኬት ቀርቷል።`;
+  notify(msg, newRemaining <= 2 ? "danger" : "info");
+
+  if (USE_FIREBASE && db) {
+    await db.setDoc(db.doc(db.instance, "stories", "active"), { soldTickets: state.story.soldTickets }, { merge: true });
+    await db.addDoc(db.collection(db.instance, "alerts"), { type: "TICKET_SOLD", message: msg, remaining: newRemaining, createdAt: db.serverTimestamp() });
+  }
+  $("ticketCodeInput").value = "";
+});
+
+setInterval(() => {
+  const leftMs = state.story.endsAt - Date.now();
+  const badge = $("countdownBadge");
+  if (leftMs <= 0) { badge.textContent = "ተጠናቅቋል"; badge.className = "countdown-pill danger"; return; }
+  const totalSec = Math.floor(leftMs / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  badge.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  badge.className = mins < 1 ? "countdown-pill danger" : mins < 5 ? "countdown-pill warn" : "countdown-pill";
+
+  if (totalSec <= 5 * 60 && totalSec > 4 * 60 && !state.story.alerted5) {
+    state.story.alerted5 = true; saveState(); notify("⏰ ጨዋታው ሊያልቅ 5 ደቂቃ ብቻ ቀርቷል!", "warn");
+  }
+  if (totalSec <= 60 && !state.story.alerted1) {
+    state.story.alerted1 = true; saveState(); notify("🚨 ጨዋታው ሊያልቅ 1 ደቂቃ ብቻ ቀርቷል!", "danger");
+  }
+}, 1000);
+
+$("btnStartTimer").addEventListener("click", () => {
+  const mins = Math.max(1, Number($("minutesDuration").value) || 6);
+  state.story.endsAt = Date.now() + mins * 60 * 1000;
+  state.story.alerted5 = false; state.story.alerted1 = false;
+  saveState();
+  notify(`⏱️ የቆጠራ ሰዓት ለ${mins} ደቂቃ ተጀምሯል።`, "info");
+});
+
+$("btnRecord").addEventListener("click", async () => {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = (e) => audioChunks.push(e.data);
+    mediaRecorder.onstop = () => {
+      recordedBlob = new Blob(audioChunks, { type: "audio/webm" });
+      recordedUrl = URL.createObjectURL(recordedBlob);
+      $("voicePreview").src = recordedUrl;
+      $("voicePreview").style.display = "block";
+      $("recStatus").textContent = "ድምጽ ተቀርጿል ✅";
+      stream.getTracks().forEach((t) => t.stop());
+    };
+    mediaRecorder.start();
+    $("btnRecord").disabled = true; $("btnStop").disabled = false;
+    $("recStatus").textContent = "እየተቀረጸ ነው... 🔴";
+  } catch (_) {
+    alert("ማይክሮፎን ማግኘት አልተቻለም። HTTPS/localhost ያስፈልጋል");
+  }
+});
+
+$("btnStop").addEventListener("click", () => {
+  if (mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+  $("btnRecord").disabled = false; $("btnStop").disabled = true;
+});
+
+$("btnPublishNews").addEventListener("click", async () => {
+  const title = $("newsTitle").value.trim() || "የዕጣ ማሳወቂያ";
+  const body = $("newsBody").value.trim();
+  const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  let finalAudioUrl = recordedUrl;
+
+  if (USE_FIREBASE && storage && recordedBlob) {
+    const fileRef = storage.ref(storage.instance, `voice_notes/${Date.now()}.webm`);
+    await storage.uploadBytes(fileRef, recordedBlob);
+    finalAudioUrl = await storage.getDownloadURL(fileRef);
+  }
+
+  const post = { title, body, audioUrl: finalAudioUrl, time };
+  state.news.unshift(post); unreadNews += 1; $("newsUnread").textContent = String(unreadNews);
+  saveState(); renderNews();
+
+  if (USE_FIREBASE && db) {
+    await db.addDoc(db.collection(db.instance, "news"), { ...post, createdAt: db.serverTimestamp() });
+  }
+  notify(`📢 አዲስ ዜና: ${title}`, "info");
+  $("newsTitle").value = ""; $("newsBody").value = "";
+  recordedBlob = null; recordedUrl = null; $("voicePreview").style.display = "none"; $("recStatus").textContent = "ዝግጁ";
+});
+
+$("btnAnnounceWinners").addEventListener("click", async () => {
+  const roundTitle = $("roundTitle").value.trim() || state.story.title;
+  const items = [];
+  for (const tier of [1, 2, 3]) {
+    const ticketCode = $(`w${tier}Ticket`).value.trim();
+    const amount = Number($(`w${tier}Amount`).value) || 0;
+    if (ticketCode && amount > 0) items.push({ tier, ticketCode, amount });
+  }
+  if (!items.length) return alert("ቢያንስ የአንድ ዕጣ ቲኬት ቁጥር ያስገቡ።");
+
+  const record = { roundTitle, publishedAt: new Date().toLocaleString(), items };
+  state.winners.unshift(record); saveState(); renderWinners();
+
+  if (USE_FIREBASE && db) {
+    await db.addDoc(db.collection(db.instance, "winners"), { ...record, createdAt: db.serverTimestamp() });
+  }
+  notify(`🏆 ${roundTitle} ውጤት ይፋ ሆነ!`, "win");
+});
+
+$("btnClearAlerts").addEventListener("click", () => { state.alerts = []; saveState(); renderAlerts(); });
+
+function renderAll() {
+  const s = state.story;
+  $("storyTitle").textContent = s.title;
+  $("totalCount").textContent = s.totalTickets;
+  $("soldCount").textContent = s.soldTickets;
+  $("remainingCount").textContent = Math.max(0, s.totalTickets - s.soldTickets);
+  $("prize1Label").textContent = `${Number(s.prizes[1]).toLocaleString()} ብር`;
+  $("prize2Label").textContent = `${Number(s.prizes[2]).toLocaleString()} ብር`;
+  $("prize3Label").textContent = `${Number(s.prizes[3]).toLocaleString()} ብር`;
+  renderAlerts(); renderWinners(); renderNews();
+}
+
+function renderAlerts() {
+  $("alertsFeed").innerHTML = state.alerts.map((a) => `<li class="${a.type}"><div>${a.message}</div><small>${a.time}</small></li>`).join("");
+}
 
 function renderWinners() {
-  const admin = isAdmin();
-  document.getElementById("winnersBody").innerHTML = state.winners.map(w => `
-    <tr>
-      <td>${esc(w.drawnAt)}</td>
-      <td><b>${esc(w.poolName)}</b></td>
-      <td><span class="pill gold">${esc(w.ticket)}</span></td>
-      <td><b>${esc(w.winnerName)}</b>${admin ? `<br><span class="muted">${esc(w.phone)} · ${esc(w.country)}</span>` : ""}</td>
-      <td><code>${esc(w.code)}</code></td>
-      <td>${admin ? `<button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="togglePayoutStatus('${esc(w.id)}')">${esc(w.payoutStatus)}</button>` : `<span class="pill ${w.payoutStatus==="Claimed / Delivered"?"ok":"info"}">${esc(w.payoutStatus)}</span>`}</td>
-      <td><button type="button" class="secondary" style="padding:5px 9px;font-size:12px" onclick="openVoucherModal('${esc(w.id)}')">Voucher</button></td>
-    </tr>`).join("") || `<tr><td colspan="7" class="muted" style="text-align:center;padding:16px">No winners drawn yet.</td></tr>`;
+  $("winnersList").innerHTML = state.winners.map((round) => {
+    const tiersHtml = round.items.map((w) => `<div class="winner-tier prize-${w.tier}"><strong>${w.tier}ኛ ዕጣ</strong><div>ቲኬት: <b>${w.ticketCode}</b></div><div>${Number(w.amount).toLocaleString()} ብር</div></div>`).join("");
+    return `<article class="winner-round"><div class="news-meta"><strong>${round.roundTitle}</strong><span>${round.publishedAt}</span></div><div class="winner-grid">${tiersHtml}</div></article>`;
+  }).join("");
 }
 
-function renderKpis() {
-  document.getElementById("kpiPools").textContent = state.pools.length;
-  document.getElementById("kpiTickets").textContent = state.participants.filter(p => p.status === "Available").length;
-  document.getElementById("kpiWinners").textContent = state.winners.length;
-  document.getElementById("kpiPrizeVal").textContent = fmtMoney(state.pools.reduce((s,p) => s + Number(p.value||0)*Number(p.quota||1), 0));
+function renderNews() {
+  $("newsList").innerHTML = state.news.map((n) => `
+    <article class="news-card">
+      <div class="news-meta"><strong>${n.title}</strong><span>${n.time}</span></div>
+      ${n.body ? `<p>${n.body}</p>` : ""}
+      ${n.audioUrl ? `<audio controls src="${n.audioUrl}"></audio>` : ""}
+    </article>`).join("");
 }
 
-function renderAll() { applyLanguage(); renderKpis(); renderPools(); renderParticipants(); renderWinners(); renderBroadcastConfig(); updateCountdownUI(); updateInstallNoticeUI(); applyRoleUI(); }
+renderAll();
+initFirebaseIfEnabled();
+```[cite: 4]
 
-function downloadFile(content, filename, mime) { const u = URL.createObjectURL(new Blob([content],{type:mime})), a = document.createElement("a"); a.href=u; a.download=filename; a.click(); setTimeout(()=>URL.revokeObjectURL(u),800); }
-document.getElementById("exportCsvBtn").addEventListener("click", () => {
-  const lines = [["DrawnAt","Prize","Ticket","WinnerName","Phone","Country","VerificationCode","PayoutStatus"], ...state.winners.map(w=>[w.drawnAt,w.poolName,w.ticket,w.winnerName,w.phone,w.country,w.code,w.payoutStatus])]
-    .map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(","));
-  downloadFile(lines.join("\n"), "ds_multi_prize_winners.csv", "text/csv;charset=utf-8;");
+### 5. `manifest.json`
+```json
+{
+  "name": "DS Story — ዕጣ፣ የዜና እና የድምጽ ማዕከል",
+  "short_name": "DS Story",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f4ff",
+  "theme_color": "#6c3ce9",
+  "description": "የቀጥታ ቲኬት ማሳወቂያ፣ የ5/1 ደቂቃ ቆጠራ፣ የ3-ደረጃ ሽልማት፣ የዜና እና የድምጽ ማዕከል",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+```[cite: 3]
+
+### 6. `sw.js`
+```javascript
+const CACHE_NAME = "ds-story-cache-v2";
+const CORE_ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
+  "./firebase-config.js",
+  "./manifest.json"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)).then(() => self.skipWaiting())
+  );
 });
-document.getElementById("exportJsonBtn").addEventListener("click", () => { if (!isAdmin()) return alert("Admin access required."); downloadFile(JSON.stringify(state,null,2), "ds_multi_prize_draw_backup.json", "application/json"); });
 
-async function triggerInstallPrompt() { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; document.getElementById("installBtn").classList.add("hidden"); updateInstallNoticeUI(); }
-window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; updateInstallNoticeUI(); });
-window.addEventListener("appinstalled", () => { deferredPrompt = null; localStorage.removeItem(INSTALL_DISMISSED_KEY); updateInstallNoticeUI(); });
-document.getElementById("installBtn").addEventListener("click", triggerInstallPrompt);
-document.getElementById("bannerInstallBtn").addEventListener("click", triggerInstallPrompt);
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register(`./sw.js?v=${encodeURIComponent(APP_BUILD_VERSION)}`).catch(()=>{});
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!window.__dsSwReloaded) { window.__dsSwReloaded = true; location.reload(); }
-    });
-  });
-}
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
 
-if (state.rules) document.getElementById("rulesText").value = state.rules;
-if (state.rulesAm) document.getElementById("rulesTextAm").value = state.rulesAm;
-initFirebaseFromStorage();
-</script>
-</body>
-</html>
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
+});
+```[cite: 2]
+
+አሁን 6ቱንም ኮፒ ፔስት ካደረጉ በኋላ በአንድ ጊዜ የማይታይ ወይም የማይሠራ ክፍል ካለ በቀጥታ የትኛው ፋይል ላይ እንደሆነ ይንገሩኝ።
