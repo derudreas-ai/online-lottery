@@ -1,12 +1,12 @@
 {
-  "name": "DS Draw — የቀጥታ ኦንላይን ሎተሪ",
+  "name": "DS Draw — ፈጣን ኦንላይን ሎተሪ",
   "short_name": "DS Draw",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f3ff",
   "theme_color": "#5b21b6",
-  "description": "የዕጣ መረጣ፣ የቲኬት ጀነሬተር፣ የክፍያ ማረጋገጫ፣ ራስ-ሰር 5 ደቂቃ ቆጠራ፣ የቀጥታ ሊንኮች እና የድምጽ ዜና",
+  "description": "ፈጣን የቲኬት ቁረጣ፣ የTelebirr/eBirr/CBE ክፍያ ማረጋገጫ፣ 5 ደቂቃ ቆጠራ እና የቀጥታ ላይቭ ሊንኮች",
   "icons": [
     {
       "src": "icons/icon-192.png",
