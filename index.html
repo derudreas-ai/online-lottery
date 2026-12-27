@@ -393,7 +393,8 @@
         </div>
         <div class="actions">
           <button type="submit">Generate Available Tickets</button>
-          <button type="button" class="secondary" id="clearPoolTicketsBtn">Clear Selected Pool Tickets</button>
+          <button type="button" class="secondary" id="clearPoolTicketsBtn">Clear Selected Pool</button>
+          <button type="button" class="danger" id="clearAllTicketsBtn">Clear ALL Tickets</button>
         </div>
       </form>
       <p class="muted" id="participantMsg"></p>
@@ -509,7 +510,7 @@ import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, collection, doc, setDoc, deleteDoc, updateDoc,
-  onSnapshot, getDoc, runTransaction
+  onSnapshot, getDoc, runTransaction, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const STORAGE_KEY = "ds_multi_prize_draw_fb_v10";
@@ -564,7 +565,7 @@ const I18N = {
 };
 
 let state = loadState();
-let ticketPaymentsMap = {}; // Admin-only private map: { [ticketId]: { phone, paymentRef, paymentMethod, ticketPrice } }
+let ticketPaymentsMap = {};
 let db = null, auth = null;
 let isFirebaseConnected = false, isFirebaseAdmin = false, localAdminUnlocked = false;
 let unsubscribers = [], adminPaymentsUnsub = null;
@@ -608,11 +609,9 @@ function makeVerifyCode(ticket, poolName) {
 }
 
 function showSyncError(msg) {
-  const b = document.getElementById("syncErrorBanner");
-  const t = document.getElementById("syncErrorText");
+  const b = document.getElementById("syncErrorBanner"), t = document.getElementById("syncErrorText");
   if (!b || !t) return;
-  if (msg) { t.textContent = msg; b.classList.remove("hidden"); }
-  else { b.classList.add("hidden"); }
+  if (msg) { t.textContent = msg; b.classList.remove("hidden"); } else { b.classList.add("hidden"); }
 }
 
 function isStandaloneApp() { return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true; }
@@ -1142,6 +1141,19 @@ window.deletePool = async (id) => {
   renderAll();
 };
 
+async function deleteTicketsInBatches(items) {
+  if (!isFirebaseConnected || !db) return;
+  for (let i = 0; i < items.length; i += 200) {
+    const chunk = items.slice(i, i + 200);
+    const batch = writeBatch(db);
+    chunk.forEach(item => {
+      batch.delete(doc(db, "tickets", item.id));
+      batch.delete(doc(db, "ticket_payments", item.id));
+    });
+    await batch.commit();
+  }
+}
+
 document.getElementById("generateTicketsForm").addEventListener("submit", async (e) => {
   e.preventDefault(); if (!isAdmin()) return alert("Admin access required.");
   const poolId = document.getElementById("genPool").value || state.pools[0]?.id;
@@ -1150,28 +1162,77 @@ document.getElementById("generateTicketsForm").addEventListener("submit", async 
   const count = Math.min(500, Math.max(1, Number(document.getElementById("genCount").value || 20)));
   const msgEl = document.getElementById("participantMsg");
   const existing = new Set(state.participants.map(p => String(p.ticket).toLowerCase()));
-  let created = 0;
-  for (let i=0;i<count;i++) {
+  const newRecords = [];
+
+  for (let i = 0; i < count; i++) {
     const num = startNum + i, ticketCode = `${prefix}${String(num).padStart(3,"0")}`;
     if (existing.has(ticketCode.toLowerCase())) continue;
     const docId = `tkt_${poolId}_${num}_${cryptoRandomInt(9999)}`;
-    const record = { id: docId, seq: num, ticket: ticketCode, name: "", country: "", poolId, status: "Available", paymentStatus: "", claimedAtMs: null };
-    state.participants.push(record); existing.add(ticketCode.toLowerCase());
-    if (isFirebaseConnected && db) await setDoc(doc(db, "tickets", docId), record);
-    created++;
+    newRecords.push({ id: docId, seq: num, ticket: ticketCode, name: "", country: "", poolId, status: "Available", paymentStatus: "", claimedAtMs: null });
+    existing.add(ticketCode.toLowerCase());
   }
-  state.participants.sort((a,b) => Number(a.seq??0)-Number(b.seq??0)); saveState();
-  msgEl.style.color = "var(--ok)"; msgEl.textContent = `Generated ${created} available ticket(s). They appear immediately for all participants.`;
-  renderAll();
+
+  if (!newRecords.length) {
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = "All those ticket numbers already exist! Increase Start Number or Clear first.";
+    return;
+  }
+
+  msgEl.style.color = "var(--info)";
+  msgEl.textContent = `Saving ${newRecords.length} ticket(s) to Firebase...`;
+
+  try {
+    if (isFirebaseConnected && db) {
+      for (let i = 0; i < newRecords.length; i += 400) {
+        const batch = writeBatch(db);
+        newRecords.slice(i, i + 400).forEach(rec => batch.set(doc(db, "tickets", rec.id), rec));
+        await batch.commit();
+      }
+    }
+    state.participants.push(...newRecords);
+    state.participants.sort((a,b) => Number(a.seq??0)-Number(b.seq??0));
+    saveState();
+    msgEl.style.color = "var(--ok)";
+    msgEl.textContent = `Generated ${newRecords.length} available ticket(s) in Cloud! Customers can see them immediately.`;
+    renderAll();
+  } catch (err) {
+    console.error("Generate tickets error:", err);
+    msgEl.style.color = "var(--bad)";
+    msgEl.textContent = `FAILED to save to Firebase (${err.code || "error"}): ${err.message}`;
+  }
 });
 
 document.getElementById("clearPoolTicketsBtn").addEventListener("click", async () => {
   if (!isAdmin()) return alert("Admin access required.");
-  const poolId = document.getElementById("genPool").value, toRemove = state.participants.filter(p => p.poolId === poolId);
-  if (!toRemove.length || !confirm(`Delete ${toRemove.length} ticket(s)?`)) return;
-  state.participants = state.participants.filter(p => p.poolId !== poolId); saveState();
-  if (isFirebaseConnected && db) for (const item of toRemove) { await deleteDoc(doc(db, "tickets", item.id)); await deleteDoc(doc(db, "ticket_payments", item.id)).catch(()=>{}); }
-  renderAll();
+  const poolId = document.getElementById("genPool").value;
+  const toRemove = state.participants.filter(p => p.poolId === poolId);
+  if (!toRemove.length || !confirm(`Delete ${toRemove.length} ticket(s) in this pool?`)) return;
+  const msgEl = document.getElementById("participantMsg");
+  msgEl.style.color = "var(--info)"; msgEl.textContent = `Clearing ${toRemove.length} ticket(s)...`;
+  try {
+    await deleteTicketsInBatches(toRemove);
+    state.participants = state.participants.filter(p => p.poolId !== poolId); saveState();
+    msgEl.style.color = "var(--ok)"; msgEl.textContent = `Cleared ${toRemove.length} ticket(s) from the selected pool.`;
+    renderAll();
+  } catch (err) {
+    msgEl.style.color = "var(--bad)"; msgEl.textContent = `Clear failed (${err.code || "error"}): ${err.message}`;
+  }
+});
+
+document.getElementById("clearAllTicketsBtn").addEventListener("click", async () => {
+  if (!isAdmin()) return alert("Admin access required.");
+  const toRemove = [...state.participants];
+  if (!toRemove.length || !confirm(`Delete ALL ${toRemove.length} tickets across EVERY prize pool?`)) return;
+  const msgEl = document.getElementById("participantMsg");
+  msgEl.style.color = "var(--info)"; msgEl.textContent = `Clearing ALL ${toRemove.length} tickets...`;
+  try {
+    await deleteTicketsInBatches(toRemove);
+    state.participants = []; saveState();
+    msgEl.style.color = "var(--ok)"; msgEl.textContent = `Cleared ALL ${toRemove.length} tickets successfully!`;
+    renderAll();
+  } catch (err) {
+    msgEl.style.color = "var(--bad)"; msgEl.textContent = `Clear ALL failed (${err.code || "error"}): ${err.message}`;
+  }
 });
 
 window.toggleTicketPaymentStatus = async (ticketId) => {
