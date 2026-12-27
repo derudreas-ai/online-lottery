@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#5b21b6" />
-  <title>DS Draw | ፈጣን ኦንላይን ሎተሪ</title>
+  <title>DS Draw | ሪል-ታይም ኦንላይን ሎተሪ</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -14,13 +14,14 @@
       <div class="logo">DS</div>
       <div>
         <h1>DS Draw</h1>
-        <p>ፈጣን ቲኬት · ደህንነቱ የተጠበቀ ክፍያ · 5 ደቂቃ ቆጠራ</p>
+        <p>ሪል-ታይም ቲኬት · Live Draw Drum · 5 ደቂቃ ቆጠራ · Sound Celebration</p>
       </div>
     </div>
     <div class="topbar-right">
       <span id="adminSessionLabel" class="muted"></span>
       <button id="btnOpenAdminLogin" type="button" class="btn btn-ghost btn-sm">🔐 Admin</button>
       <button id="btnAdminLogout" type="button" class="btn btn-danger btn-sm" style="display:none;">ውጣ</button>
+      <button id="btnSoundToggle" type="button" class="btn btn-ghost btn-sm">🔊 ድምጽ: ON</button>
       <button id="btnNotif" type="button" class="btn btn-teal">🔔 Alert</button>
       <span id="modePill" class="pill">● Connecting</span>
     </div>
@@ -40,10 +41,12 @@
 
     <nav class="tabs">
       <button class="tab active" data-pane="playPane">🎟️ ቲኬት & ክፍያ</button>
+      <button class="tab" data-pane="livePane">🎡 Live Draw</button>
       <button class="tab" data-pane="winnersPane">🏆 አሸናፊዎች</button>
       <button id="adminTabBtn" class="tab" data-pane="adminPane" style="display:none;">⚙️ Admin Panel</button>
     </nav>
 
+    <!-- PLAY PANE -->
     <section id="playPane" class="pane active">
       <div class="grid-2">
         <div class="card">
@@ -88,7 +91,7 @@
       </div>
 
       <div class="card">
-        <h3>📋 የቲኬቶች ሁኔታ</h3>
+        <h3>📋 ሪል-ታይም የቲኬቶች ሁኔታ</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ክፍያ</th><th>ሁኔታ</th></tr></thead>
@@ -98,6 +101,36 @@
       </div>
     </section>
 
+    <!-- LIVE DRAW PANE -->
+    <section id="livePane" class="pane">
+      <div class="card">
+        <div class="card-head">
+          <h2>🎡 Live Draw Drum (የሚሽከረከር የዕጣ መውጫ)</h2>
+          <span id="liveDrawStatus" class="pill">● Waiting</span>
+        </div>
+        <div class="drum-stage">
+          <div id="drumBottle" class="drum-bottle">
+            <div class="drum-cap">DS</div>
+            <div id="drumTickets" class="drum-tickets"></div>
+            <div id="drumDisplay" class="drum-display">T-000</div>
+          </div>
+          <div class="drum-info">
+            <p class="muted">ሁሉም ተሳታፊዎች በተመሳሳይ ሰዓት የሚሽከረከረውን ዕጣ እና አሸናፊውን ቲኬት ያያሉ።</p>
+            <div class="winner-slots">
+              <div class="slot"><span>🥇 1ኛ</span><strong id="liveWin1">-</strong></div>
+              <div class="slot"><span>🥈 2ኛ</span><strong id="liveWin2">-</strong></div>
+              <div class="slot"><span>🥉 3ኛ</span><strong id="liveWin3">-</strong></div>
+            </div>
+            <div class="row" style="margin-top:12px;">
+              <button id="btnTriggerLiveDraw" type="button" class="btn btn-gold">🎡 Live Draw አሽከርክር & ይፋ አድርግ</button>
+              <button id="btnReplayCelebrate" type="button" class="btn btn-teal">🎉 Celebration ድገም</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WINNERS PANE -->
     <section id="winnersPane" class="pane">
       <div class="card">
         <h2>🏆 አሸናፊዎች (1ኛ – 3ኛ)</h2>
@@ -105,6 +138,7 @@
       </div>
     </section>
 
+    <!-- ADMIN PANE -->
     <section id="adminPane" class="pane">
       <div class="grid-2">
         <div class="card">
@@ -148,7 +182,7 @@
       </div>
 
       <div class="card">
-        <h3>✅ ክፍያ ማረጋገጫ (Verify Payments)</h3>
+        <h3>✅ ሪል-ታይም ክፍያ ማረጋገጫ (Verify Payments)</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ስልክ & Ref</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
@@ -169,6 +203,17 @@
     </section>
   </main>
 
+  <!-- CELEBRATION POPUP -->
+  <div id="celebrateModal" class="celebrate-backdrop" aria-hidden="true">
+    <div class="celebrate-card">
+      <div class="confetti">🎉🏆🎊</div>
+      <h2>Congratulations! እንኳን ደስ አለዎት!</h2>
+      <p id="celebrateText" class="celebrate-winner"></p>
+      <button id="btnCloseCelebrate" type="button" class="btn btn-primary">እሺ / ተቀበል</button>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGIN MODAL -->
   <div id="adminModal" class="modal-backdrop" aria-hidden="true">
     <div class="modal-card">
       <div class="card-head">
