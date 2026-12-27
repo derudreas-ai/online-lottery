@@ -1,5 +1,13 @@
 export const USE_FIREBASE = false;
 
+export const ADMIN_EMAIL = "your-admin@gmail.com";
+
+// በ Demo Mode ብቻ ለፈጣን ሙከራ (በ Live Mode Firebase Auth ይጠቀማል)
+export const DEMO_ADMIN_CREDENTIALS = {
+  email: "admin@dsdraw.local",
+  password: "ChangeMe123!"
+};
+
 export const firebaseConfig = {
   apiKey: "YOUR_API_KEY",
   authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
