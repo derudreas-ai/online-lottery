@@ -1,36 +1,22 @@
 {
-  "name": "DS Multi-Prize Draw Hub",
-  "short_name": "DS Draw",
-  "description": "DS Multi-Prize Draw Hub — Car, Bajaj, Motorbike, Gold, Laptop & Smartphone Draw PWA",
+  "name": "DS Story — ዕጣ፣ የዜና እና የድምጽ ማዕከል",
+  "short_name": "DS Story",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f7fc",
-  "theme_color": "#0f172a",
+  "background_color": "#f6f4ff",
+  "theme_color": "#6c3ce9",
+  "description": "የቀጥታ ቲኬት ማሳወቂያ፣ የ5/1 ደቂቃ ቆጠራ፣ የ3-ደረጃ ሽልማት፣ የዜና እና የድምጽ ማዕከል",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
+      "type": "image/png"
     },
     {
-      "src": "./icon-512.png",
+      "src": "icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "./icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "type": "image/png"
     }
   ]
 }
