@@ -3,159 +3,208 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#6c3ce9" />
-  <title>DS Story | ዕጣ፣ የዜና እና የድምጽ ማዕከል</title>
+  <meta name="theme-color" content="#5b21b6" />
+  <title>DS Draw | የቀጥታ ኦንላይን ሎተሪ</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="app-header">
+  <header class="topbar">
     <div class="brand">
-      <div class="brand-logo" aria-hidden="true">DS</div>
+      <div class="logo">DS</div>
       <div>
-        <h1>DS Story</h1>
-        <p>የዕጣ ማሳወቂያ፣ የ3-ደረጃ ሽልማት፣ የዜና እና የድምጽ ማዕከል</p>
+        <h1>DS Draw</h1>
+        <p>የዕጣ መረጣ · የክፍያ ማረጋገጫ · 5 ደቂቃ ራስ-ሰር ቆጠራ · የቀጥታ ሊንኮች</p>
       </div>
     </div>
-    <div class="header-actions">
-      <button id="btnEnableNotif" class="btn btn-teal">🔔 ማሳወቂያ አብራ</button>
-      <span id="liveStatus" class="status-pill">● ዝግጁ</span>
+    <div class="topbar-right">
+      <button id="btnNotif" class="btn btn-teal">🔔 ማሳወቂያ አብራ</button>
+      <span id="modePill" class="pill">● Demo Mode</span>
     </div>
   </header>
 
-  <main class="container">
-    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <div class="live-bar">
+    <strong class="muted">ቀጥታ መከታተያ (Live):</strong>
+    <div class="live-links">
+      <a id="linkTg" class="live-btn live-tg disabled" target="_blank" rel="noopener">✈️ Telegram Group</a>
+      <a id="linkTt" class="live-btn live-tt disabled" target="_blank" rel="noopener">🎵 TikTok Live</a>
+      <a id="linkYt" class="live-btn live-yt disabled" target="_blank" rel="noopener">▶️ YouTube Live</a>
+    </div>
+  </div>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="ticketsTab">🎟️ ቲኬት እና ቆጠራ</button>
-      <button class="tab" data-tab="winnersTab">🏆 አሸናፊዎች (1ኛ–3ኛ ዕጣ)</button>
-      <button class="tab" data-tab="newsTab">📰 የዜና እና ድምጽ ገጽ <span id="newsUnread" class="badge-inline">0</span></button>
-      <button class="tab" data-tab="adminTab">⚙️ አስተዳዳሪ (Admin)</button>
+  <main class="container">
+    <div id="toasts" class="toasts"></div>
+
+    <nav class="tabs">
+      <button class="tab active" data-pane="playPane">🎟️ ዕጣ እና ቲኬት</button>
+      <button class="tab" data-pane="newsPane">📰 ዜና እና ድምጽ</button>
+      <button class="tab" data-pane="winnersPane">🏆 አሸናፊዎች</button>
+      <button class="tab" data-pane="adminPane">⚙️ አስተዳዳሪ (Admin)</button>
     </nav>
 
-    <section id="ticketsTab" class="tab-pane active">
+    <section id="playPane" class="pane active">
       <div class="grid-2">
-        <div class="card hero-card">
-          <div class="card-head">
-            <h2 id="storyTitle">ዙር #1 — ልዩ ዕጣ</h2>
-            <span id="countdownBadge" class="countdown-pill">--:--</span>
-          </div>
-          <div class="metrics">
-            <div class="metric">
-              <small>ቀሪ ቲኬቶች</small>
-              <strong id="remainingCount">0</strong>
+        <div>
+          <div class="card">
+            <div class="card-head">
+              <h2 id="drawTitleView">ዕጣ</h2>
+              <span id="countdownBadge" class="countdown">ቆጠራ: ዝግጁ</span>
             </div>
-            <div class="metric">
-              <small>የተሸጡ ቲኬቶች</small>
-              <strong id="soldCount">0</strong>
+            <div id="drawChips" class="draw-selector"></div>
+            <div class="stats">
+              <div class="stat"><small>ዋጋ</small><strong id="stPrice">0</strong></div>
+              <div class="stat"><small>ጠቅላላ</small><strong id="stTotal">0</strong></div>
+              <div class="stat"><small>ወረፋ (Pending)</small><strong id="stPending">0</strong></div>
+              <div class="stat"><small>የተረጋገጠ</small><strong id="stVerified">0</strong></div>
             </div>
-            <div class="metric">
-              <small>ጠቅላላ ቲኬቶች</small>
-              <strong id="totalCount">0</strong>
-            </div>
+            <p id="prizeSummary" class="muted"></p>
+            <div id="ticketGrid" class="ticket-grid"></div>
           </div>
 
-          <div class="prize-strip">
-            <div class="prize-chip prize-1">🥇 1ኛ ዕጣ: <strong id="prize1Label">10,000 ብር</strong></div>
-            <div class="prize-chip prize-2">🥈 2ኛ ዕጣ: <strong id="prize2Label">2,000 ብር</strong></div>
-            <div class="prize-chip prize-3">🥉 3ኛ ዕጣ: <strong id="prize3Label">1,000 ብር</strong></div>
+          <div class="card">
+            <h3>1️⃣ ቲኬት ይቁረጡና ወረፋ ይያዙ</h3>
+            <div class="stack">
+              <div class="row">
+                <input id="pName" type="text" placeholder="ሙሉ ስም" />
+                <input id="pPhone" type="tel" placeholder="ስልክ ቁጥር (09...)" />
+              </div>
+              <button id="btnBook" class="btn btn-primary">🎟️ የተመረጠውን ቲኬት ያዝ (Queue)</button>
+            </div>
           </div>
-
-          <div class="buy-row">
-            <input id="buyerName" type="text" placeholder="የእርስዎ ስም (አማራጭ)" />
-            <input id="ticketCodeInput" type="text" placeholder="ቲኬት ቁጥር (ለምሳሌ: T-014)" />
-            <button id="btnBuyTicket" class="btn btn-primary">🎟️ ቲኬት ቁረጥ</button>
-          </div>
-          <p class="hint">ቲኬት ሲቆረጥ እና ማለቂያው 5 ደቂቃ / 1 ደቂቃ ሲቀረው ለሁሉም ተሳታፊዎች ወዲያውኑ ማሳወቂያ ይደርሳል።</p>
         </div>
 
-        <div class="card">
-          <div class="card-head">
+        <div>
+          <div class="card">
+            <h3>2️⃣ የክፍያ መረጃ (Copy & Pay)</h3>
+            <div class="pay-box">
+              <div class="pay-row"><span>ስልክ: <strong id="payPhone">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payPhone">Copy</button></div>
+              <div class="pay-row"><span>Telebirr: <strong id="payTelebirr">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payTelebirr">Copy</button></div>
+              <div class="pay-row"><span>eBirr: <strong id="payEbirr">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payEbirr">Copy</button></div>
+              <div class="pay-row"><span>CBE Account: <strong id="payCbe">-</strong></span><button class="btn btn-ghost btn-sm" data-copy="payCbe">Copy</button></div>
+            </div>
+            <h3>3️⃣ የደረሰኝ ሊንክ / ቁጥር ያስገቡ (Verify)</h3>
+            <div class="stack">
+              <input id="vTicket" type="text" placeholder="ቲኬት ቁጥር (ለምሳሌ: T-001)" />
+              <input id="vProof" type="text" placeholder="የደረሰኝ ሊንክ ወይም Transaction ID" />
+              <button id="btnSubmitProof" class="btn btn-teal">✅ ደረሰኝ ላክ (ለማረጋገጫ)</button>
+            </div>
+          </div>
+
+          <div class="card">
             <h3>🔔 የቀጥታ ማሳወቂያዎች</h3>
-            <button id="btnClearAlerts" class="btn btn-ghost">አጽዳ</button>
+            <ul id="alertsList" class="feed"></ul>
           </div>
-          <ul id="alertsFeed" class="alerts-feed"></ul>
         </div>
       </div>
-    </section>
 
-    <section id="winnersTab" class="tab-pane">
       <div class="card">
-        <div class="card-head">
-          <h2>🏆 የዕጣ አሸናፊዎች ሰሌዳ (Winners Board)</h2>
-          <span class="muted">ላይቭ ያልነበሩ ተሳታፊዎች ሁልጊዜ እዚህ ማየት ይችላሉ</span>
+        <h3>📋 የወረፋ እና የክፍያ ሁኔታ</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ቲኬት</th><th>ዕጣ</th><th>ተሳታፊ</th><th>ደረሰኝ</th><th>ሁኔታ</th></tr></thead>
+            <tbody id="queueBody"></tbody>
+          </table>
         </div>
-        <div id="winnersList" class="winners-list"></div>
       </div>
     </section>
 
-    <section id="newsTab" class="tab-pane">
+    <section id="newsPane" class="pane">
       <div class="card">
-        <div class="card-head">
-          <h2>📰 የዜና እና የድምጽ ማዕከል</h2>
-          <span class="muted">ልክ እንደ ቴሌግራም — ጽሁፍ እና የድምጽ መልእክት</span>
-        </div>
-        <div id="newsList" class="news-list"></div>
+        <h2>📰 የዜና እና የድምጽ ማዕከል</h2>
+        <div id="newsList"></div>
       </div>
     </section>
 
-    <section id="adminTab" class="tab-pane">
+    <section id="winnersPane" class="pane">
+      <div class="card">
+        <h2>🏆 የዕጣ አሸናፊዎች (1ኛ – 3ኛ)</h2>
+        <div id="winnersList"></div>
+      </div>
+    </section>
+
+    <section id="adminPane" class="pane">
       <div class="grid-2">
         <div class="card">
-          <h3>📢 ዜና / የድምጽ መልእክት ልቀቅ</h3>
-          <div class="composer">
-            <input id="newsTitle" type="text" placeholder="ርዕስ (ለምሳሌ፡ ጣውላ ወጣ!)" />
-            <textarea id="newsBody" rows="3" placeholder="የዜና ወይም የአሸናፊዎች ዝርዝር ይጻፉ..."></textarea>
-            <div class="voice-bar">
-              <button type="button" id="btnRecord" class="btn btn-teal">🎤 ድምጽ ቅረጽ</button>
-              <button type="button" id="btnStop" class="btn btn-danger" disabled>⏹ አቁም</button>
-              <span id="recStatus" class="muted">ዝግጁ</span>
-              <audio id="voicePreview" controls style="display:none; width:100%; margin-top:6px;"></audio>
-            </div>
-            <button type="button" id="btnPublishNews" class="btn btn-primary">📢 አስተላልፍ (Notify All)</button>
+          <h3>💳 የክፍያ ቁጥሮች እና የLive ሊንኮች</h3>
+          <div class="stack">
+            <input id="cfgPhone" type="text" placeholder="ስልክ ቁጥር" />
+            <input id="cfgTelebirr" type="text" placeholder="Telebirr ቁጥር" />
+            <input id="cfgEbirr" type="text" placeholder="eBirr ቁጥር" />
+            <input id="cfgCbe" type="text" placeholder="CBE አካውንት ቁጥር" />
+            <input id="cfgTg" type="url" placeholder="Telegram Group Link (https://t.me/...)" />
+            <input id="cfgTt" type="url" placeholder="TikTok Live Link (https://www.tiktok.com/...)" />
+            <input id="cfgYt" type="url" placeholder="YouTube Live Link (https://youtube.com/...)" />
+            <button id="btnSaveSettings" class="btn btn-primary">💾 አስቀምጥ</button>
           </div>
         </div>
 
         <div class="card">
-          <h3>🏆 የ1ኛ፣ 2ኛ እና 3ኛ ዕጣ ውጤት ይፋ አድርግ</h3>
-          <div class="composer">
-            <input id="roundTitle" type="text" value="ዙር #1 — ልዩ ዕጣ" placeholder="የዙር ስም" />
-            <div class="tier-row">
-              <input id="w1Ticket" type="text" placeholder="1ኛ ዕጣ ቲኬት (T-014)" />
-              <input id="w1Amount" type="number" value="10000" placeholder="ብር" />
+          <h3>🎰 የዕጣ ዓይነት ፍጠር / አስተካክል</h3>
+          <div class="stack">
+            <input id="drawEditId" type="hidden" />
+            <input id="drawTitle" type="text" placeholder="የዕጣ ስም (ለምሳሌ: 1,000 ብር ዕጣ)" />
+            <div class="row">
+              <input id="drawPrice" type="number" placeholder="ዋጋ (ብር)" />
+              <input id="drawTotal" type="number" placeholder="የቲኬት ብዛት" />
             </div>
-            <div class="tier-row">
-              <input id="w2Ticket" type="text" placeholder="2ኛ ዕጣ ቲኬት (T-008)" />
-              <input id="w2Amount" type="number" value="2000" placeholder="ብር" />
+            <div class="row">
+              <input id="drawP1" type="number" placeholder="1ኛ ዕጣ (ብር)" />
+              <input id="drawP2" type="number" placeholder="2ኛ ዕጣ (ብር)" />
+              <input id="drawP3" type="number" placeholder="3ኛ ዕጣ (ብር)" />
             </div>
-            <div class="tier-row">
-              <input id="w3Ticket" type="text" placeholder="3ኛ ዕጣ ቲኬት (T-021)" />
-              <input id="w3Amount" type="number" value="1000" placeholder="ብር" />
+            <div class="row">
+              <button id="btnSaveDraw" class="btn btn-primary">🎰 ዕጣ አስቀምጥ</button>
+              <button id="btnStart5Min" class="btn btn-gold">⏱️ 5 ደቂቃ ቆጠራ አስጀምር</button>
             </div>
-            <button type="button" id="btnAnnounceWinners" class="btn btn-primary">🎉 ውጤቱን አሳውቅ እና መዝግብ</button>
           </div>
+          <hr />
+          <div id="adminDrawList"></div>
+        </div>
+      </div>
 
-          <hr class="sep" />
-          <h3>⏱️ የቆጠራ ሙከራ (Countdown Control)</h3>
-          <div class="buy-row">
-            <input id="minutesDuration" type="number" value="6" min="1" max="120" />
-            <button type="button" id="btnStartTimer" class="btn btn-teal">ሰዓት ጀምር (ደቂቃ)</button>
+      <div class="card">
+        <h3>✅ የክፍያ ማረጋገጫ (Admin Verify)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ደረሰኝ</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
+            <tbody id="adminVerifyBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>🏆 ውጤት ይፋ አድርግ</h3>
+          <div class="stack">
+            <input id="win1" type="text" placeholder="1ኛ ዕጣ ቲኬት (T-001)" />
+            <input id="win2" type="text" placeholder="2ኛ ዕጣ ቲኬት (T-004)" />
+            <input id="win3" type="text" placeholder="3ኛ ዕጣ ቲኬት (T-012)" />
+            <button id="btnPublishWinners" class="btn btn-gold">🏆 ውጤት አስተላልፍ</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>📢 ዜና እና የድምጽ መልእክት</h3>
+          <div class="stack">
+            <input id="newsTitle" type="text" placeholder="ርዕስ" />
+            <textarea id="newsBody" rows="2" placeholder="መልእክት..."></textarea>
+            <div class="row">
+              <button id="btnRec" type="button" class="btn btn-teal">🎤 ቅረጽ</button>
+              <button id="btnStop" type="button" class="btn btn-danger" disabled>⏹ አቁም</button>
+              <span id="recLabel" class="muted">ዝግጁ</span>
+            </div>
+            <audio id="recAudio" controls style="display:none; width:100%;"></audio>
+            <button id="btnSendNews" class="btn btn-primary">📢 ልቀቅ</button>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="app-footer">
-    DS Story PWA · Firebase Firestore / Storage ዝግጁ መዋቅር (Demo Local Fallback ጋር)
-  </footer>
-
   <script type="module" src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
   </script>
 </body>
