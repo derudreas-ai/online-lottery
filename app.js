@@ -78,7 +78,8 @@ function showCelebratePopup(text) {
 
 $("btnCloseCelebrate").addEventListener("click", () => $("celebrateModal").classList.remove("open"));
 $("btnReplayCelebrate").addEventListener("click", () => {
-  const latest = winners[0];
+  const poolWinners = winners.filter((w) => w.poolId === activePoolId);
+  const latest = poolWinners[poolWinners.length - 1] || winners[winners.length - 1];
   const txt = latest
     ? `${latest.poolTitle}: 1ኛ ${latest.w1 || "-"}, 2ኛ ${latest.w2 || "-"}, 3ኛ ${latest.w3 || "-"}`
     : "እንኳን ደስ አለዎት! የDS Draw አሸናፊዎች ይፋ ሆነዋል።";
@@ -191,7 +192,12 @@ async function initFirebase() {
       markLive();
       pools = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       if (!activePoolId && pools.length) activePoolId = pools[0].id;
+      if (activePoolId && !pools.some((p) => p.id === activePoolId)) {
+        activePoolId = pools[0]?.id || null;
+      }
       renderPools();
+      renderTickets();
+      renderDrumBalls();
     });
 
     fs.onSnapshot(fs.collection(db, "tickets"), (snap) => {
@@ -278,6 +284,7 @@ $("btnAdminLogout").addEventListener("click", async () => {
 });
 
 $("btnQuickClaim").addEventListener("click", async () => {
+  if (!activePoolId) return alert("እባክዎ መጀመሪያ ዕጣ ይምረጡ።");
   if (!selectedTicketId) return alert("እባክዎ ቲኬት ይምረጡ።");
   const name = $("pName").value.trim();
   const phone = $("pPhone").value.trim();
@@ -338,47 +345,73 @@ $("btnSaveSettings").addEventListener("click", async () => {
   toast("የክፍያ እና Live ሊንኮች ተቀምጠዋል ✅");
 });
 
-$("btnSavePool").addEventListener("click", async () => {
-  if (!requireAdmin()) return;
-  const editId = $("poolEditId").value.trim();
-  const existing = pools.find((p) => p.id === editId);
-  if (existing?.locked) return alert("🔒 ይህ ዕጣ Verified ክፍያ ስላለው ተቆልፏል።");
-
-  const poolId = editId || "pool-" + Date.now();
-  const total = Math.max(5, Math.min(200, Number($("poolTotal").value) || 30));
-  const payload = {
-    title: $("poolTitle").value.trim() || "አዲስ ዕጣ",
-    price: Number($("poolPrice").value) || 500,
-    totalTickets: total,
-    prize1: Number($("poolP1").value) || 10000,
-    prize2: Number($("poolP2").value) || 3000,
-    prize3: Number($("poolP3").value) || 1000,
-    locked: false,
-    countdownEndsAt: null
-  };
-
-  await fs.setDoc(fs.doc(db, "pools", poolId), payload, { merge: true });
-  if (!editId) {
+async function generateTicketsInChunks(poolId, total) {
+  const CHUNK = 450;
+  for (let start = 1; start <= total; start += CHUNK) {
+    const end = Math.min(total, start + CHUNK - 1);
     const batch = fs.writeBatch(db);
-    for (let i = 1; i <= total; i++) {
-      const code = "T-" + String(i).padStart(3, "0");
+    for (let i = start; i <= end; i++) {
+      const code = "T-" + String(i).padStart(total >= 1000 ? 4 : 3, "0");
       const docId = `${poolId}_${code}`;
       batch.set(fs.doc(db, "tickets", docId), {
-        poolId, seq: i, ticket: code, status: "Available", paymentStatus: "None", name: ""
+        poolId,
+        seq: i,
+        ticket: code,
+        status: "Available",
+        paymentStatus: "None",
+        name: ""
       });
     }
     await batch.commit();
   }
+}
+
+$("btnSavePool").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
+  const editId = $("poolEditId").value.trim();
+  const existing = pools.find((p) => p.id === editId);
+  if (existing?.locked) return alert("🔒 ይህ ዕጣ Verified ክፍያ ስላለው መቀየር አይቻልም።");
+
+  const category = $("poolCategory").value;
+  const titleInput = $("poolTitle").value.trim();
+  const title = titleInput || `${category} ዕጣ`;
+  const price = Math.max(1, Number($("poolPrice").value) || 500);
+  const total = Math.max(1, Math.min(1000, Number($("poolTotal").value) || 100));
+  const poolId = editId || `${category.replace(/\s+/g, "-").toLowerCase()}-${Date.now()}`;
+
+  const payload = {
+    category,
+    title,
+    price,
+    totalTickets: total,
+    prize1: Number($("poolP1").value) || 10000,
+    prize2: Number($("poolP2").value) || 3000,
+    prize3: Number($("poolP3").value) || 1000,
+    locked: existing?.locked || false,
+    countdownEndsAt: existing?.countdownEndsAt || null,
+    createdAt: existing?.createdAt || Date.now()
+  };
+
+  await fs.setDoc(fs.doc(db, "pools", poolId), payload, { merge: true });
+
+  if (!editId) {
+    toast(`⏳ ${total} ቲኬቶች ለ"${title}" እየተፈጠሩ ነው...`, "warn");
+    await generateTicketsInChunks(poolId, total);
+  }
+
   activePoolId = poolId;
+  selectedTicketId = null;
   $("poolEditId").value = "";
-  toast("ዕጣ እና ቲኬቶች ተፈጥረዋል ✅");
+  toast(`"${title}" ከ${total} ቲኬቶች ጋር ተፈጠረ ✅`);
 });
 
 $("btnClearPoolForm").addEventListener("click", () => {
   $("poolEditId").value = "";
   $("poolTitle").value = ""; $("poolPrice").value = ""; $("poolTotal").value = "";
   $("poolP1").value = ""; $("poolP2").value = ""; $("poolP3").value = "";
-  $("poolLockNotice").textContent = "";
+  ["poolCategory", "poolTitle", "poolPrice", "poolTotal", "poolP1", "poolP2", "poolP3", "btnSavePool"]
+    .forEach((k) => { $(k).disabled = false; });
+  $("poolLockNotice").textContent = "ነባር የቆረጡ ሰዎች ዕጣና ቲኬት ሳይነካ አዲስ ዕጣ ይፈጠራል።";
 });
 
 $("btnStart5Min").addEventListener("click", async () => {
@@ -387,15 +420,16 @@ $("btnStart5Min").addEventListener("click", async () => {
     countdownEndsAt: Date.now() + 5 * 60 * 1000,
     alerted5: false, alerted2: false, alerted1: false
   });
-  toast("⏱️ 5 ደቂቃ ቆጠራ ተጀምሯል!", "warn");
+  toast("⏱️ ለተመረጠው ዕጣ 5 ደቂቃ ቆጠራ ተጀምሯል!", "warn");
 });
 
 $("btnTriggerLiveDraw").addEventListener("click", async () => {
   if (!requireAdmin() || !activePoolId) return;
+  const pool = pools.find((p) => p.id === activePoolId);
   const poolTickets = tickets.filter((t) => t.poolId === activePoolId);
   const candidates = poolTickets.filter((t) => t.paymentStatus === "Verified");
   const source = candidates.length >= 3 ? candidates : poolTickets;
-  if (!source.length) return alert("ምንም ቲኬት የለም።");
+  if (!source.length) return alert("ለዚህ ዕጣ ቲኬት አልተፈጠረም።");
 
   const shuffled = [...source].sort(() => Math.random() - 0.5);
   const w1 = shuffled[0]?.ticket || "-";
@@ -406,13 +440,14 @@ $("btnTriggerLiveDraw").addEventListener("click", async () => {
 
   await fs.setDoc(fs.doc(db, "meta", "live_draw"), {
     poolId: activePoolId,
+    poolTitle: pool?.title || "ዕጣ",
     spinningUntil: Date.now() + 6000,
     w1, w2, w3,
     updatedAt: Date.now()
   });
 
   switchPane("livePane");
-  toast("🎡 Live Draw ተጀምሯል!");
+  toast(`🎡 "${pool?.title}" Live Draw ተጀምሯል!`);
 });
 
 window.verifyTicket = async (ticketId, status) => {
@@ -444,13 +479,14 @@ $("btnPublishWinners").addEventListener("click", async () => {
     createdAt: new Date().toLocaleString()
   });
   await fs.setDoc(fs.doc(db, "meta", "live_draw"), {
-    poolId: activePoolId, spinningUntil: 0, w1, w2, w3, updatedAt: Date.now()
+    poolId: activePoolId, poolTitle: pool?.title || "ዕጣ", spinningUntil: 0, w1, w2, w3, updatedAt: Date.now()
   }, { merge: true });
-  toast("🏆 አሸናፊዎች ይፋ ሆኑ!");
+  toast(`🏆 "${pool?.title}" አሸናፊዎች ይፋ ሆኑ!`);
 });
 
 function syncLiveDrawUI() {
   if (!liveDrawState) return;
+  $("livePoolLabel").textContent = liveDrawState.poolTitle || "ዕጣ";
   $("liveWin1").textContent = liveDrawState.w1 || "-";
   $("liveWin2").textContent = liveDrawState.w2 || "-";
   $("liveWin3").textContent = liveDrawState.w3 || "-";
@@ -471,7 +507,7 @@ function syncLiveDrawUI() {
       bottle.classList.remove("spinning");
       $("drumDisplay").textContent = liveDrawState.w1 || "T-001";
       $("liveDrawStatus").textContent = "● Winner Out";
-      showCelebratePopup(`1ኛ አሸናፊ ቲኬት: ${liveDrawState.w1 || "-"}`);
+      showCelebratePopup(`${liveDrawState.poolTitle || "ዕጣ"} — 1ኛ አሸናፊ: ${liveDrawState.w1 || "-"}`);
     }, remaining);
   } else {
     bottle.classList.remove("spinning");
@@ -513,33 +549,60 @@ function renderSettings() {
 function renderPools() {
   const box = $("poolChips");
   box.innerHTML = "";
-  pools.forEach((p) => {
+  const sorted = [...pools].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+  sorted.forEach((p) => {
     const b = document.createElement("button");
     b.className = "draw-chip" + (p.id === activePoolId ? " active" : "");
-    b.textContent = `${p.title} (${p.price} ብር)`;
-    b.addEventListener("click", () => { activePoolId = p.id; selectedTicketId = null; renderPools(); renderTickets(); renderDrumBalls(); });
+    b.textContent = `${p.title} (${Number(p.price || 0).toLocaleString()} ብር)`;
+    b.addEventListener("click", () => {
+      activePoolId = p.id;
+      selectedTicketId = null;
+      renderPools();
+      renderTickets();
+      renderDrumBalls();
+    });
     box.appendChild(b);
   });
 
   const pool = pools.find((p) => p.id === activePoolId);
   if (!pool) return;
   $("poolTitleView").textContent = pool.title;
+  $("livePoolLabel").textContent = pool.title;
   $("stPrice").textContent = `${Number(pool.price || 0).toLocaleString()} ብር`;
   $("stTotal").textContent = pool.totalTickets || 0;
   $("prizeSummary").textContent = `1ኛ: ${Number(pool.prize1 || 0).toLocaleString()} · 2ኛ: ${Number(pool.prize2 || 0).toLocaleString()} · 3ኛ: ${Number(pool.prize3 || 0).toLocaleString()} ብር`;
 
-  $("adminPoolList").innerHTML = pools.map((p) => `
+  $("adminPoolList").innerHTML = sorted.map((p) => `
     <div class="pay-row">
-      <div><strong>${p.title}</strong> ${p.locked ? '<span class="badge b-verified">🔒 Locked</span>' : ""}</div>
-      <button class="btn btn-ghost btn-sm" onclick="selectEditPool('${p.id}')">${p.locked ? "View" : "Edit"}</button>
+      <div>
+        <strong>${p.title}</strong>
+        <small class="muted">(${p.totalTickets || 0} ቲኬት · ${Number(p.price || 0).toLocaleString()} ብር)</small>
+        ${p.locked ? '<span class="badge b-verified">🔒 Locked</span>' : ""}
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost btn-sm" onclick="focusPool('${p.id}')">ክፈት</button>
+        <button class="btn btn-ghost btn-sm" onclick="selectEditPool('${p.id}')">${p.locked ? "View" : "Edit"}</button>
+      </div>
     </div>
   `).join("");
 }
 
+window.focusPool = (id) => {
+  activePoolId = id;
+  selectedTicketId = null;
+  renderPools();
+  renderTickets();
+  renderDrumBalls();
+  toast("ዕጣው ተመርጧል ✅");
+};
+
 window.selectEditPool = (id) => {
   const p = pools.find((x) => x.id === id);
   if (!p) return;
+  activePoolId = p.id;
   $("poolEditId").value = p.id;
+  $("poolCategory").value = p.category || "ልዩ ዕጣ";
   $("poolTitle").value = p.title;
   $("poolPrice").value = p.price;
   $("poolTotal").value = p.totalTickets;
@@ -547,8 +610,11 @@ window.selectEditPool = (id) => {
   $("poolP2").value = p.prize2;
   $("poolP3").value = p.prize3;
   const disabled = Boolean(p.locked);
-  ["poolTitle", "poolPrice", "poolTotal", "poolP1", "poolP2", "poolP3", "btnSavePool"].forEach((k) => { $(k).disabled = disabled; });
+  ["poolCategory", "poolTitle", "poolPrice", "poolTotal", "poolP1", "poolP2", "poolP3", "btnSavePool"]
+    .forEach((k) => { $(k).disabled = disabled; });
   $("poolLockNotice").textContent = disabled ? "🔒 Verified ክፍያ ስላለው መቀየር አይቻልም።" : "✏️ ማስተካከል ይቻላል።";
+  renderPools();
+  renderTickets();
 };
 
 function renderTickets() {
@@ -587,7 +653,7 @@ function renderTickets() {
 
 function renderAdminVerify() {
   if (!isAdmin) return;
-  const list = tickets.filter((t) => t.status !== "Available" || t.paymentStatus === "Pending Verification");
+  const list = tickets.filter((t) => t.poolId === activePoolId && (t.status !== "Available" || t.paymentStatus === "Pending Verification"));
   $("adminVerifyBody").innerHTML = list.map((t) => {
     const pay = payments.find((p) => p.id === t.id);
     return `
