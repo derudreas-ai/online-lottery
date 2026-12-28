@@ -1,4 +1,4 @@
-const CACHE_NAME = "ds-draw-cache-v5";
+const CACHE_NAME = "ds-draw-cache-v8";
 
 const CORE_ASSETS = [
   "./",
