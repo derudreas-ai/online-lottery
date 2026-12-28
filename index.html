@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#5b21b6" />
-  <title>DS Draw | ሪል-ታይም ኦንላይን ሎተሪ</title>
+  <title>DS Draw | Multi-Pool ሪል-ታይም ኦንላይን ሎተሪ</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -14,7 +14,7 @@
       <div class="logo">DS</div>
       <div>
         <h1>DS Draw</h1>
-        <p>ሪል-ታይም ቲኬት · Live Draw Drum · 5 ደቂቃ ቆጠራ · Sound Celebration</p>
+        <p>Multi-Pool ዕጣዎች · እስከ 1,000 ቲኬት · Live Draw Drum · 5 ደቂቃ ቆጠራ</p>
       </div>
     </div>
     <div class="topbar-right">
@@ -51,7 +51,7 @@
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
-            <h2 id="poolTitleView">ዕጣ</h2>
+            <h2 id="poolTitleView">ዕጣ ይምረጡ</h2>
             <span id="countdownBadge" class="countdown">ዝግጁ</span>
           </div>
           <div id="poolChips" class="draw-selector"></div>
@@ -91,7 +91,7 @@
       </div>
 
       <div class="card">
-        <h3>📋 ሪል-ታይም የቲኬቶች ሁኔታ</h3>
+        <h3>📋 ሪል-ታይም የቲኬቶች ሁኔታ (ለተመረጠው ዕጣ)</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ክፍያ</th><th>ሁኔታ</th></tr></thead>
@@ -105,7 +105,7 @@
     <section id="livePane" class="pane">
       <div class="card">
         <div class="card-head">
-          <h2>🎡 Live Draw Drum (የሚሽከረከር የዕጣ መውጫ)</h2>
+          <h2>🎡 Live Draw Drum — <span id="livePoolLabel">ዕጣ</span></h2>
           <span id="liveDrawStatus" class="pill">● Waiting</span>
         </div>
         <div class="drum-stage">
@@ -115,7 +115,7 @@
             <div id="drumDisplay" class="drum-display">T-000</div>
           </div>
           <div class="drum-info">
-            <p class="muted">ሁሉም ተሳታፊዎች በተመሳሳይ ሰዓት የሚሽከረከረውን ዕጣ እና አሸናፊውን ቲኬት ያያሉ።</p>
+            <p class="muted">የተመረጠው ዕጣ ተሳታፊዎች በተመሳሳይ ሰዓት የሚሽከረከረውን ዕጣ እና አሸናፊውን ቲኬት ያያሉ።</p>
             <div class="winner-slots">
               <div class="slot"><span>🥇 1ኛ</span><strong id="liveWin1">-</strong></div>
               <div class="slot"><span>🥈 2ኛ</span><strong id="liveWin2">-</strong></div>
@@ -133,7 +133,7 @@
     <!-- WINNERS PANE -->
     <section id="winnersPane" class="pane">
       <div class="card">
-        <h2>🏆 አሸናፊዎች (1ኛ – 3ኛ)</h2>
+        <h2>🏆 አሸናፊዎች (በየዕጣው)</h2>
         <div id="winnersList"></div>
       </div>
     </section>
@@ -156,16 +156,25 @@
 
         <div class="card">
           <div class="card-head">
-            <h3>🎰 ዕጣ (Pool) ፍጠር / ጀነሬት አድርግ</h3>
-            <button id="btnClearPoolForm" type="button" class="btn btn-ghost btn-sm">አዲስ</button>
+            <h3>🎰 አዲስ ዕጣ (Pool) ፍጠር (እስከ 1,000 ቲኬት)</h3>
+            <button id="btnClearPoolForm" type="button" class="btn btn-ghost btn-sm">አዲስ Form</button>
           </div>
-          <p id="poolLockNotice" class="muted"></p>
+          <p id="poolLockNotice" class="muted">ነባር የቆረጡ ሰዎች ዕጣና ቲኬት ሳይነካ አዲስ ዕጣ ይፈጠራል።</p>
           <div class="stack">
             <input id="poolEditId" type="hidden" />
-            <input id="poolTitle" type="text" placeholder="የዕጣ ስም (ለምሳሌ: 1,000 ብር ዕጣ)" />
             <div class="row">
-              <input id="poolPrice" type="number" placeholder="ዋጋ (ብር)" />
-              <input id="poolTotal" type="number" placeholder="የቲኬት ብዛት" />
+              <select id="poolCategory">
+                <option value="ወርቅ">🥇 ወርቅ</option>
+                <option value="መኪና">🚗 መኪና</option>
+                <option value="ኮንዶሚኒየም">🏢 ኮንዶሚኒየም</option>
+                <option value="ሞባይል">📱 ሞባይል</option>
+                <option value="ልዩ ዕጣ">✨ ልዩ ዕጣ</option>
+              </select>
+              <input id="poolTitle" type="text" placeholder="የዕጣ ስም (ለምሳሌ: የወርቅ ዕጣ #1)" />
+            </div>
+            <div class="row">
+              <input id="poolPrice" type="number" min="1" placeholder="የቲኬት ዋጋ (ብር)" />
+              <input id="poolTotal" type="number" min="1" max="1000" placeholder="የቲኬት ብዛት (1 - 1000)" />
             </div>
             <div class="row">
               <input id="poolP1" type="number" placeholder="1ኛ ሽልማት" />
@@ -173,16 +182,16 @@
               <input id="poolP3" type="number" placeholder="3ኛ ሽልማት" />
             </div>
             <div class="row">
-              <button id="btnSavePool" type="button" class="btn btn-primary">🎰 ዕጣ & ቲኬት ፍጠር</button>
+              <button id="btnSavePool" type="button" class="btn btn-primary">🎰 ዕጣ & ቲኬቶች ጀነሬት አድርግ</button>
               <button id="btnStart5Min" type="button" class="btn btn-gold">⏱️ 5 ደቂቃ ቆጠራ</button>
             </div>
           </div>
-          <div id="adminPoolList" style="margin-top:10px;"></div>
+          <div id="adminPoolList" style="margin-top:12px;"></div>
         </div>
       </div>
 
       <div class="card">
-        <h3>✅ ሪል-ታይም ክፍያ ማረጋገጫ (Verify Payments)</h3>
+        <h3>✅ ሪል-ታይም ክፍያ ማረጋገጫ (ለተመረጠው ዕጣ)</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ስልክ & Ref</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
@@ -192,7 +201,7 @@
       </div>
 
       <div class="card">
-        <h3>🏆 ውጤት ይፋ አድርግ</h3>
+        <h3>🏆 ውጤት ይፋ አድርግ (ለተመረጠው ዕጣ)</h3>
         <div class="row">
           <input id="win1" type="text" placeholder="1ኛ ቲኬት (T-001)" />
           <input id="win2" type="text" placeholder="2ኛ ቲኬት (T-004)" />
