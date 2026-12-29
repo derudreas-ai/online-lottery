@@ -48,8 +48,13 @@ const defaultState = {
 
 function normCode(code = "") {
   const clean = String(code).trim().toUpperCase().replace(/^TKT-/, "T-");
-  const m = clean.match(/^T-(\d+)$/);
+  const m = clean.match(/^T?-?(\d+)$/);
   return m ? `T-${m[1].padStart(3, "0")}` : clean;
+}
+
+function shortDigits(code = "") {
+  const m = normCode(code).match(/(\d+)$/);
+  return m ? m[1].padStart(3, "0") : code;
 }
 
 function privacyName(fullName = "") {
@@ -126,8 +131,13 @@ function setModePill(mode, detail = "") {
 }
 
 function switchTab(paneId) {
-  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x.dataset.pane === paneId));
-  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
+  const panes = [...document.querySelectorAll(".pane")];
+  const target = $(paneId) || panes[0];
+  document.querySelectorAll(".tab").forEach((x) => {
+    const match = target && x.dataset.pane === target.id;
+    x.classList.toggle("active", match);
+  });
+  panes.forEach((p) => p.classList.toggle("active", p === target));
 }
 
 function getActivePool() {
@@ -163,15 +173,15 @@ function buildVerticalTelegramPost(pool, customAlert = "") {
   const appUrl = getAppBaseUrl();
   const heading =
     open.length === 1
-      ? `🔥 የመጨረሻ 1 ቲኬት ብቻ ቀርቷል! አሁኑኑ ይቁረጡ：`
-      : `🟢 ቀሪ ቲኬቶች (${open.length}):`;
+      ? `🔥 የመጨረሻ 1 ቁጥር ብቻ ቀርቷል! ቁጥሩን ነክተው ይቁረጡ：`
+      : `🟢 ቀሪ ቁጥሮች (${open.length}) — ቁጥሩን ነክተው ይቁረጡ:`;
 
   return [
     `🎰 ዕጣ ${pool.title} — ዋጋ ${pool.price} ብር`,
     `🥇 1ኛ: ${pool.p1} · 🥈 2ኛ: ${pool.p2} · 🥉 3ኛ: ${pool.p3}`,
     customAlert ? `📣 ${customAlert}` : heading,
-    ...open.map((t) => `• [${t}](${buildTicketDeepLink(pool, t)})`),
-    `🎟️ ሙሉ ዕጣ ለማየት: [DS Draw](${appUrl})`
+    ...open.map((t) => `• [${shortDigits(t)}](${buildTicketDeepLink(pool, t)})`),
+    `🎟️ [ሙሉ ዕጣ ለመክፈት እዚህ ይጫኑ](${appUrl})`
   ].join("\n");
 }
 
@@ -192,10 +202,15 @@ function applyDeepLinkSelection() {
     );
     if (!isTaken) {
       state.selectedTickets = [code];
-      switchTab("pane-tickets");
-      toast(`${code} ተመርጧል — ቅጹን ሞልተው ይቁረጡ`);
+      const firstPaneId = document.querySelector(".tab")?.dataset?.pane || "pane-tickets";
+      switchTab(firstPaneId);
+      setTimeout(() => {
+        ($("pName") || $("claimForm"))?.scrollIntoView({ behavior: "smooth", block: "center" });
+        $("pName")?.focus();
+      }, 120);
+      toast(`${shortDigits(code)} ተመርጧል — ስምና ስልክ አስገብተው ይቁረጡ`);
     } else {
-      toast(`${code} ቀድሞ ተይዟል፤ ሌላ ቁጥር ይምረጡ`);
+      toast(`${shortDigits(code)} ቀድሞ ተይዟል፤ ሌላ ቁጥር ይምረጡ`);
     }
   }
 }
@@ -208,13 +223,13 @@ function renderTelegramPreview() {
   const alertTxt = $("alertAmInput")?.value.trim();
   const statusLine =
     open.length === 1
-      ? `<div class="tg-link">🔥 የመጨረሻ 1 ቲኬት ብቻ ቀርቷል!</div>`
+      ? `<div class="tg-link">🔥 የመጨረሻ 1 ቁጥር ብቻ ቀርቷል!</div>`
       : "";
   preview.innerHTML = [
-    `<strong>🎰 ዕጣ ${pool.title} — ቀሪ ${open.length} ቲኬቶች</strong>`,
+    `<strong>🎰 ዕጣ ${pool.title} — ቀሪ ${open.length} ቁጥሮች</strong>`,
     statusLine,
     alertTxt ? `<div>📣 ${alertTxt}</div>` : "",
-    ...open.map((t) => `<div class="tg-link">🔗 ${t} → ${buildTicketDeepLink(pool, t)}</div>`)
+    ...open.map((t) => `<div class="tg-link">• <a href="${buildTicketDeepLink(pool, t)}">${shortDigits(t)}</a></div>`)
   ].filter(Boolean).join("");
 }
 
@@ -432,30 +447,21 @@ function renderAll() {
   if (lastClaimReceipt) setClaimButtonHidden(true, lastClaimReceipt);
 }
 
-// Delegated tab & modal handlers so UI always responds even if a Firebase call fails
 document.addEventListener("click", (e) => {
   const tab = e.target.closest(".tab");
   if (tab?.dataset?.pane) switchTab(tab.dataset.pane);
 });
 
-$("btnOpenAdminLogin")?.addEventListener("click", () => {
-  if ($("adminModal")) $("adminModal").hidden = false;
-});
-$("btnCloseModal")?.addEventListener("click", () => {
-  if ($("adminModal")) $("adminModal").hidden = true;
-});
+$("btnOpenAdminLogin")?.addEventListener("click", () => { if ($("adminModal")) $("adminModal").hidden = false; });
+$("btnCloseModal")?.addEventListener("click", () => { if ($("adminModal")) $("adminModal").hidden = true; });
 $("btnNotif")?.addEventListener("click", () => {
   if ($("alertList")) {
     $("alertList").innerHTML = state.alerts.slice().reverse().map((a) => `<div class="card"><strong>${a.am}</strong><div class="tg-preview">${a.post || ""}</div></div>`).join("");
   }
   if ($("alertModal")) $("alertModal").hidden = false;
 });
-$("btnCloseAlertModal")?.addEventListener("click", () => {
-  if ($("alertModal")) $("alertModal").hidden = true;
-});
-$("btnCloseWinnerModal")?.addEventListener("click", () => {
-  if ($("winnerModal")) $("winnerModal").hidden = true;
-});
+$("btnCloseAlertModal")?.addEventListener("click", () => { if ($("alertModal")) $("alertModal").hidden = true; });
+$("btnCloseWinnerModal")?.addEventListener("click", () => { if ($("winnerModal")) $("winnerModal").hidden = true; });
 
 $("themeSelect")?.addEventListener("change", (e) => applyTheme(e.target.value));
 
@@ -518,7 +524,7 @@ $("btnSaveSettings")?.addEventListener("click", async () => {
 
 $("btnSendScarcityAlert")?.addEventListener("click", async () => {
   const pool = getActivePool();
-  const msg = $("alertAmInput").value.trim() || `${getRemainingTickets(pool).length} ቲኬቶች ብቻ ቀርተዋል!`;
+  const msg = $("alertAmInput").value.trim() || `${getRemainingTickets(pool).length} ቁጥሮች ብቻ ቀርተዋል!`;
   state.alerts.push({ id: Date.now(), am: msg, post: buildVerticalTelegramPost(pool, msg) });
   saveLocal();
   if (state.isAdmin && fb.saveAlertsMeta) await fb.saveAlertsMeta(state.alerts).catch(() => {});
@@ -664,6 +670,10 @@ setInterval(() => {
 }, 1000);
 
 applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || "light"; } catch { return "light"; } })());
+if (!document.querySelector(".pane.active")) {
+  const firstTab = document.querySelector(".tab")?.dataset?.pane;
+  if (firstTab) switchTab(firstTab);
+}
 applyDeepLinkSelection();
 renderAll();
 setModePill("local");
