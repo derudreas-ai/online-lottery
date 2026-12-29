@@ -3,6 +3,7 @@ import * as fb from "./firebase-config.js";
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "ds_draw_state_v1";
 const THEME_KEY = "ds_draw_theme_v1";
+const SOLD_OUT_COUNTDOWN_MS = 5 * 60 * 1000;
 
 const POOL_10000 = {
   id: "pool-10000",
@@ -73,7 +74,7 @@ const defaultState = {
   claims: SEED_CLAIMS,
   alerts: [],
   winnersByPool: {},
-  countdownEnd: Date.now() + 5 * 60 * 1000,
+  countdownEndsByPool: {},
   isAdmin: false,
   adminEmail: ""
 };
@@ -115,15 +116,17 @@ function loadState() {
     const pools = (cleanSavedPools.length ? cleanSavedPools : [POOL_10000]).map((p) =>
       p.id === POOL_10000.id ? { ...POOL_10000, ...p, total: Math.max(15, Number(p.total) || 15) } : p
     );
-    const countdownEnd =
-      Number(raw.countdownEnd) > Date.now() ? Number(raw.countdownEnd) : Date.now() + 5 * 60 * 1000;
+    const countdownEndsByPool =
+      raw.countdownEndsByPool && typeof raw.countdownEndsByPool === "object"
+        ? { ...raw.countdownEndsByPool }
+        : {};
     return {
       ...cloneObj(defaultState),
       ...raw,
       settings: { ...defaultState.settings, ...(raw.settings || {}) },
       pools,
       claims: [...claimsMap.values()],
-      countdownEnd,
+      countdownEndsByPool,
       selectedTickets: []
     };
   } catch {
@@ -135,7 +138,7 @@ let state = loadState();
 let soundEnabled = true;
 let lastClaimReceipt = "";
 let isDrawing = false;
-let countdownAlertedFor = 0;
+let countdownAlertedFor = "";
 let deepLinkApplied = false;
 let userPickedTickets = false;
 
@@ -199,8 +202,57 @@ function getActivePool() {
   return state.pools.find((p) => p.id === state.activePoolId && isValidPool(p)) || state.pools.find(isValidPool) || POOL_10000;
 }
 
+function getPoolClaims(pool) {
+  return state.claims.filter((c) => c.poolId === pool.id);
+}
+
+function isPoolSoldOut(pool, poolClaims = getPoolClaims(pool)) {
+  const totalTickets = Math.max(1, Number(pool.total) || 15);
+  return poolClaims.length >= totalTickets;
+}
+
+function getPoolSoldOutCountdownEnd(pool, poolClaims = getPoolClaims(pool)) {
+  const map = state.countdownEndsByPool || (state.countdownEndsByPool = {});
+  if (!isPoolSoldOut(pool, poolClaims)) {
+    if (map[pool.id]) {
+      delete map[pool.id];
+      saveLocal();
+    }
+    return null;
+  }
+  if (!map[pool.id]) {
+    map[pool.id] = Date.now() + SOLD_OUT_COUNTDOWN_MS;
+    saveLocal();
+  }
+  return Number(map[pool.id]);
+}
+
+function syncCountdownBadge() {
+  const badge = $("countdownBadge");
+  if (!badge) return;
+  const pool = getActivePool();
+  const poolClaims = getPoolClaims(pool);
+
+  if (!isPoolSoldOut(pool, poolClaims)) {
+    badge.textContent = "Sold-out 05:00";
+    badge.title = "Starts automatically once all tickets are sold";
+    return;
+  }
+
+  const endAt = getPoolSoldOutCountdownEnd(pool, poolClaims);
+  const rem = Math.max(0, Math.floor((endAt - Date.now()) / 1000));
+  badge.textContent = `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`;
+  badge.title = "All tickets sold — 5-minute draw countdown active";
+
+  const alertKey = `${pool.id}:${endAt}`;
+  if (rem === 0 && countdownAlertedFor !== alertKey) {
+    countdownAlertedFor = alertKey;
+    toast("⏰ ሁሉም ቲኬት ተሽጦ የ5 ደቂቃ ቆጠራ አልቋል! Live Draw ይጀምሩ።");
+  }
+}
+
 function getRemainingTickets(pool) {
-  const taken = new Set(state.claims.filter((c) => c.poolId === pool.id).map((c) => normCode(c.ticket)));
+  const taken = new Set(getPoolClaims(pool).map((c) => normCode(c.ticket)));
   const open = [];
   for (let i = 1; i <= Number(pool.total || 15); i++) {
     const code = `T-${String(i).padStart(3, "0")}`;
@@ -449,10 +501,17 @@ function renderAll() {
     });
   }
 
-  const poolClaims = state.claims.filter((c) => c.poolId === pool.id);
+  const poolClaims = getPoolClaims(pool);
   const takenMap = new Map(poolClaims.map((c) => [normCode(c.ticket), c]));
   const totalTickets = Math.max(1, Number(pool.total) || 15);
   const remaining = Math.max(0, totalTickets - poolClaims.length);
+
+  if (isPoolSoldOut(pool, poolClaims)) {
+    getPoolSoldOutCountdownEnd(pool, poolClaims);
+  } else if (state.countdownEndsByPool?.[pool.id]) {
+    delete state.countdownEndsByPool[pool.id];
+    saveLocal();
+  }
 
   if ($("poolTitleView")) $("poolTitleView").textContent = `${pool.category || "ዕጣ"} — ${pool.title || pool.id}`;
   if ($("livePoolLabel")) $("livePoolLabel").textContent = pool.title || pool.id;
@@ -525,6 +584,7 @@ function renderAll() {
   if ($("btnAdminLogout")) $("btnAdminLogout").style.display = state.isAdmin ? "" : "none";
   if ($("adminSessionLabel")) $("adminSessionLabel").textContent = state.isAdmin ? state.adminEmail : "";
 
+  syncCountdownBadge();
   renderTelegramPreview();
   renderWinnersBoard(pool);
   renderHopperBalls(pool, "", false);
@@ -589,10 +649,12 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
   state.selectedTickets = [];
   userPickedTickets = false;
   $("pName").value = ""; $("pPhone").value = ""; $("pRef").value = "";
+  if (isPoolSoldOut(pool)) {
+    getPoolSoldOutCountdownEnd(pool);
+  }
   saveLocal();
   lastClaimReceipt = `✅ ${tickets.join(", ")} ተመዝግበዋል — አድሚኑ ክፍያ ሲያረጋግጥ ይጸድቃል።`;
   setClaimButtonHidden(true, lastClaimReceipt);
-  state.countdownEnd = Date.now() + 5 * 60 * 1000;
   renderAll();
 });
 
@@ -687,7 +749,7 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   if (!state.isAdmin) return toast("Live Draw መጀመር የአድሚኑ ብቻ ስልጣን ነው");
   if (isDrawing) return;
   const pool = getActivePool();
-  const poolClaims = state.claims.filter((c) => c.poolId === pool.id);
+  const poolClaims = getPoolClaims(pool);
   const verifiedClaims = poolClaims.filter((c) => c.status === "verified");
   const sourceClaims = verifiedClaims.length ? verifiedClaims : poolClaims;
   if (!sourceClaims.length) return toast("ለዚህ ዕጣ የተቆረጠ/የተረጋገጠ ቲኬት የለም");
@@ -754,8 +816,10 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   if (status) status.textContent = "● Winner Selected";
 
   state.winnersByPool[pool.id] = { ...currentWinners, [`tier${tier}`]: chosen };
+  if (state.countdownEndsByPool) delete state.countdownEndsByPool[pool.id];
   saveLocal();
   renderWinnersBoard(pool);
+  syncCountdownBadge();
 
   if (fb.saveWinnerLive) await fb.saveWinnerLive(pool.id, tier, chosen).catch(() => {});
   if (soundEnabled && "speechSynthesis" in window) {
@@ -767,16 +831,7 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   isDrawing = false;
 });
 
-setInterval(() => {
-  const rem = Math.max(0, Math.floor((state.countdownEnd - Date.now()) / 1000));
-  if ($("countdownBadge")) {
-    $("countdownBadge").textContent = `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`;
-  }
-  if (rem === 0 && state.countdownEnd !== countdownAlertedFor) {
-    countdownAlertedFor = state.countdownEnd;
-    toast("⏰ የ5 ደቂቃ ጊዜ አልቋል! Live Draw ወይም አዲስ ዙር ይጀምሩ።");
-  }
-}, 1000);
+setInterval(syncCountdownBadge, 1000);
 
 applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || "light"; } catch { return "light"; } })());
 if (!document.querySelector(".pane.active")) {
