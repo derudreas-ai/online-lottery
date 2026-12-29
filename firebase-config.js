@@ -174,6 +174,15 @@ export async function verifyTicketLive(ticketId) {
   });
 }
 
+export async function saveWinnerLive(poolId, tier, winnerObj) {
+  if (!db) throw new Error("Firestore አልተገናኘም");
+  await setDoc(
+    doc(db, "winners", poolId),
+    { poolId, [`tier${tier}`]: winnerObj, updatedAt: serverTimestamp() },
+    { merge: true }
+  );
+}
+
 export async function saveAlertsMeta(items) {
   if (!db) throw new Error("Firestore አልተገናኘም");
   await setDoc(doc(db, "meta", "alerts"), { items, updatedAt: serverTimestamp() }, { merge: true });
