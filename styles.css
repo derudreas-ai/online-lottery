@@ -7,9 +7,6 @@
   --text: #0f172a;
   --muted: #475569;
   --accent: #b45309;
-  --gold: #d97706;
-  --silver: #64748b;
-  --bronze: #9a3412;
   --link: #2563eb;
   --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
 }
@@ -189,11 +186,39 @@ input, select {
 }
 .tg-link { color: var(--link); font-weight: 700; text-decoration: underline; }
 
+.drum-stage {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 24px 16px; border-radius: 16px;
+  background: radial-gradient(circle at top, #fffbeb 0%, var(--surface-2) 70%);
+  border: 1px solid var(--border);
+}
+.drum-ticket {
+  min-width: 220px; padding: 20px 28px; border-radius: 18px;
+  text-align: center; font-size: 2.3rem; font-weight: 900; letter-spacing: 2px;
+  color: #fff; background: linear-gradient(135deg, #d97706, #92400e);
+  box-shadow: 0 14px 28px rgba(180, 83, 9, 0.25);
+}
+.drum-ticket.spinning {
+  animation: drumPulse 0.28s ease-in-out infinite alternate;
+  background: linear-gradient(135deg, #2563eb, #0f766e);
+}
+.drum-ticket.won { background: linear-gradient(135deg, #15803d, #d97706); }
+@keyframes drumPulse {
+  from { transform: scale(0.98) translateY(0); }
+  to { transform: scale(1.04) translateY(-4px); }
+}
+.drum-controls {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; max-width: 560px;
+}
+.drum-controls > select { flex: 1 1 150px; width: auto; }
+
 .winner-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .slot { padding: 12px; border-radius: 12px; border: 1px solid var(--border); text-align: center; }
 .slot-gold { background: #fffbeb; border-color: #f59e0b; }
 .slot-silver { background: #f8fafc; border-color: #94a3b8; }
 .slot-bronze { background: #fff7ed; border-color: #c2410c; }
+.winner-modal-card { border: 2px solid #d97706; }
+.winner-code-big { font-size: 2.2rem; font-weight: 900; color: #b45309; }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
