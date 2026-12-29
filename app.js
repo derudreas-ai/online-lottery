@@ -100,6 +100,8 @@ let soundEnabled = true;
 let lastClaimReceipt = "";
 let isDrawing = false;
 let countdownAlertedFor = 0;
+let deepLinkApplied = false;
+let userPickedTickets = false;
 
 function saveLocal() {
   try {
@@ -134,8 +136,7 @@ function switchTab(paneId) {
   const panes = [...document.querySelectorAll(".pane")];
   const target = $(paneId) || panes[0];
   document.querySelectorAll(".tab").forEach((x) => {
-    const match = target && x.dataset.pane === target.id;
-    x.classList.toggle("active", match);
+    x.classList.toggle("active", Boolean(target && x.dataset.pane === target.id));
   });
   panes.forEach((p) => p.classList.toggle("active", p === target));
 }
@@ -173,7 +174,7 @@ function buildVerticalTelegramPost(pool, customAlert = "") {
   const appUrl = getAppBaseUrl();
   const heading =
     open.length === 1
-      ? `🔥 የመጨረሻ 1 ቁጥር ብቻ ቀርቷል! ቁጥሩን ነክተው ይቁረጡ：`
+      ? "🔥 የመጨረሻ 1 ቁጥር ብቻ ቀርቷል! ቁጥሩን ነክተው ይቁረጡ："
       : `🟢 ቀሪ ቁጥሮች (${open.length}) — ቁጥሩን ነክተው ይቁረጡ:`;
 
   return [
@@ -185,14 +186,18 @@ function buildVerticalTelegramPost(pool, customAlert = "") {
   ].join("\n");
 }
 
-function applyDeepLinkSelection() {
+function applyDeepLinkSelection(force = false) {
+  if (deepLinkApplied && !force) return;
   const params = new URLSearchParams(window.location.search);
   const poolParam = params.get("pool");
   const ticketParam = params.get("ticket");
+  if (!poolParam && !ticketParam) return;
 
   if (poolParam && state.pools.some((p) => p.id === poolParam)) {
     state.activePoolId = poolParam;
   }
+
+  switchTab("pane-tickets");
 
   if (ticketParam) {
     const code = normCode(ticketParam);
@@ -200,19 +205,18 @@ function applyDeepLinkSelection() {
     const isTaken = state.claims.some(
       (c) => c.poolId === pool.id && normCode(c.ticket) === code
     );
-    if (!isTaken) {
+    if (!isTaken && !userPickedTickets) {
       state.selectedTickets = [code];
-      const firstPaneId = document.querySelector(".tab")?.dataset?.pane || "pane-tickets";
-      switchTab(firstPaneId);
       setTimeout(() => {
         ($("pName") || $("claimForm"))?.scrollIntoView({ behavior: "smooth", block: "center" });
         $("pName")?.focus();
       }, 120);
       toast(`${shortDigits(code)} ተመርጧል — ስምና ስልክ አስገብተው ይቁረጡ`);
-    } else {
+    } else if (isTaken && !deepLinkApplied) {
       toast(`${shortDigits(code)} ቀድሞ ተይዟል፤ ሌላ ቁጥር ይምረጡ`);
     }
   }
+  deepLinkApplied = true;
 }
 
 function renderTelegramPreview() {
@@ -361,6 +365,7 @@ function renderAll() {
       b.addEventListener("click", () => {
         state.activePoolId = b.dataset.pid;
         state.selectedTickets = [];
+        userPickedTickets = false;
         lastClaimReceipt = "";
         setClaimButtonHidden(false);
         renderAll();
@@ -400,6 +405,7 @@ function renderAll() {
       btn.textContent = code;
       btn.disabled = Boolean(claim);
       btn.addEventListener("click", () => {
+        userPickedTickets = true;
         state.selectedTickets = state.selectedTickets.includes(code)
           ? state.selectedTickets.filter((t) => t !== code)
           : [...state.selectedTickets, code];
@@ -464,6 +470,7 @@ $("btnCloseAlertModal")?.addEventListener("click", () => { if ($("alertModal")) 
 $("btnCloseWinnerModal")?.addEventListener("click", () => { if ($("winnerModal")) $("winnerModal").hidden = true; });
 
 $("themeSelect")?.addEventListener("change", (e) => applyTheme(e.target.value));
+$("alertAmInput")?.addEventListener("input", () => renderTelegramPreview());
 
 document.querySelectorAll("[data-copy-secret]").forEach((btn) => {
   btn.addEventListener("click", async () => {
@@ -491,6 +498,7 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
   }
 
   state.selectedTickets = [];
+  userPickedTickets = false;
   $("pName").value = ""; $("pPhone").value = ""; $("pRef").value = "";
   saveLocal();
   lastClaimReceipt = `✅ ${tickets.join(", ")} ተመዝግበዋል — አድሚኑ ክፍያ ሲያረጋግጥ ይጸድቃል።`;
@@ -500,7 +508,11 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
 });
 
 $("btnClearSelection")?.addEventListener("click", () => {
-  state.selectedTickets = []; lastClaimReceipt = ""; setClaimButtonHidden(false); renderAll();
+  state.selectedTickets = [];
+  userPickedTickets = false;
+  lastClaimReceipt = "";
+  setClaimButtonHidden(false);
+  renderAll();
 });
 
 $("btnSearchMyTickets")?.addEventListener("click", () => {
@@ -671,8 +683,8 @@ setInterval(() => {
 
 applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || "light"; } catch { return "light"; } })());
 if (!document.querySelector(".pane.active")) {
-  const firstTab = document.querySelector(".tab")?.dataset?.pane;
-  if (firstTab) switchTab(firstTab);
+  const firstTab = document.querySelector(".tab")?.dataset?.pane || "pane-tickets";
+  switchTab(firstTab);
 }
 applyDeepLinkSelection();
 renderAll();
