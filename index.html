@@ -14,7 +14,7 @@
       <div class="logo">DS</div>
       <div>
         <h1>DS Draw</h1>
-        <p>Multi-Pool · Bulk Claim · Manual Release · Telegram Digest · CSV · TTS</p>
+        <p>Multi-Pool ዕጣዎች · እስከ 1,000 ቲኬት · Live Draw Drum · 5 ደቂቃ ቆጠራ · TTS Alert</p>
       </div>
     </div>
     <div class="topbar-right">
@@ -62,10 +62,6 @@
             <div class="stat"><small>Verified</small><strong id="stVerified">0</strong></div>
           </div>
           <p id="prizeSummary" class="muted"></p>
-          <div class="row" style="margin-bottom:8px;">
-            <small id="selectedTicketsLabel" class="muted">የተመረጡ ቲኬቶች: ምንም</small>
-            <button id="btnClearSelection" type="button" class="btn btn-ghost btn-sm">ምርጫ አጽዳ</button>
-          </div>
           <div id="ticketGrid" class="ticket-grid"></div>
         </div>
 
@@ -77,7 +73,7 @@
             <div class="pay-row"><span>CBE: <strong id="payCbe">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payCbe">Copy</button></div>
           </div>
 
-          <h3>⚡ 2-Step Hold / Bulk ቁረጣ</h3>
+          <h3>⚡ ፈጣን ቁረጣ & ደረሰኝ</h3>
           <div class="stack">
             <input id="pName" type="text" placeholder="ሙሉ ስም" />
             <div class="row">
@@ -88,16 +84,9 @@
                 <option value="CBE">CBE</option>
               </select>
             </div>
-            <input id="pRef" type="text" placeholder="የደረሰኝ ቁጥር / Ref (ለHold ባዶ መተው ይቻላል)" />
-            <button id="btnQuickClaim" type="button" class="btn btn-primary">🎟️ የተመረጡትን ቲኬቶች ያዝ / ላክ</button>
+            <input id="pRef" type="text" placeholder="የደረሰኝ ቁጥር / Transaction ID" />
+            <button id="btnQuickClaim" type="button" class="btn btn-primary">🎟️ ቲኬት ቁረጥ & ደረሰኝ ላክ</button>
           </div>
-
-          <h3 style="margin-top:14px;">🔎 የእኔ ቲኬቶች (በስልክ ፈልግ)</h3>
-          <div class="row">
-            <input id="myPhoneSearch" type="tel" placeholder="09..." />
-            <button id="btnSearchMyTickets" type="button" class="btn btn-ghost btn-sm">ፈልግ</button>
-          </div>
-          <div id="myTicketsResult" class="stack" style="margin-top:8px;"></div>
         </div>
       </div>
 
@@ -202,14 +191,7 @@
       </div>
 
       <div class="card">
-        <div class="card-head">
-          <h3>✅ ሪል-ታይም ክፍያ & Hold ማረጋገጫ (Manual Release)</h3>
-          <div class="row">
-            <input id="adminSearch" type="text" placeholder="ፈልግ: T-001, ስም, ስልክ, Ref" />
-            <button id="btnCopyTelegramDigest" type="button" class="btn btn-teal btn-sm">✈️ Copy Telegram Digest</button>
-            <button id="btnExportCsv" type="button" class="btn btn-ghost btn-sm">📥 Export CSV</button>
-          </div>
-        </div>
+        <h3>✅ ሪል-ታይም ክፍያ ማረጋገጫ (ለተመረጠው ዕጣ)</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ስልክ & Ref</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
@@ -230,14 +212,13 @@
         </div>
 
         <div class="card">
-          <h3>📣 Broadcast Alert + Telegram Voice Link</h3>
+          <h3>📣 Broadcast Alert (ለደንበኞች በድምጽ & ጽሑፍ ላክ)</h3>
           <div class="stack">
-            <input id="alertAmInput" type="text" placeholder="የአማርኛ ማስታወቂያ (ባዶ ከሆነ የቀሩ ቲኬቶችን ይጽፋል)" />
-            <input id="alertEnInput" type="text" placeholder="English promo (optional)" />
-            <input id="alertVoiceUrl" type="url" placeholder="Telegram Voice Note / Post Link (optional)" />
+            <input id="alertAmInput" type="text" placeholder="የአማርኛ ማስታወቂያ (ባዶ ከሆነ በራስ-ሰር የቀሩ ቲኬቶችን ይጽፋል)" />
+            <input id="alertEnInput" type="text" placeholder="English promo (optional, auto-fills remaining tickets)" />
             <div class="row">
-              <button id="btnSendScarcityAlert" type="button" class="btn btn-teal">⚡ የቀሩ ቲኬቶች Alert</button>
-              <button id="btnSendCustomAlert" type="button" class="btn btn-primary">📣 በድምጽ & Alert ላክ</button>
+              <button id="btnSendScarcityAlert" type="button" class="btn btn-teal">⚡ የቀሩ ቲኬቶች Alert ላክ</button>
+              <button id="btnSendCustomAlert" type="button" class="btn btn-primary">📣 የጻፍኩትን በድምጽ ላክ</button>
             </div>
           </div>
         </div>
