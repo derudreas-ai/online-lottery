@@ -12,6 +12,7 @@ import {
   doc,
   setDoc,
   updateDoc,
+  writeBatch,
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -77,58 +78,73 @@ export function subscribeLive(onUpdate, onStatus) {
   };
 
   const unsubs = [
-    onSnapshot(
-      collection(db, "pools"),
-      (s) => {
-        data.pools = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-        markLive();
-        emit();
-      },
-      handleErr
-    ),
-    onSnapshot(
-      collection(db, "tickets"),
-      (s) => {
-        data.tickets = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-        markLive();
-        emit();
-      },
-      handleErr
-    ),
-    onSnapshot(
-      collection(db, "settings"),
-      (s) => {
-        const m = {};
-        s.docs.forEach((d) => Object.assign(m, d.data()));
-        data.settings = m;
-        emit();
-      },
-      handleErr
-    ),
-    onSnapshot(
-      collection(db, "winners"),
-      (s) => {
-        const m = {};
-        s.docs.forEach((d) => {
-          const v = d.data();
-          m[v.poolId || d.id] = v;
-        });
-        data.winners = m;
-        emit();
-      },
-      handleErr
-    ),
-    onSnapshot(
-      doc(db, "meta", "alerts"),
-      (d) => {
-        data.alerts = d.exists() && Array.isArray(d.data().items) ? d.data().items : [];
-        emit();
-      },
-      handleErr
-    )
+    onSnapshot(collection(db, "pools"), (s) => {
+      data.pools = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      markLive();
+      emit();
+    }, handleErr),
+    onSnapshot(collection(db, "tickets"), (s) => {
+      data.tickets = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      markLive();
+      emit();
+    }, handleErr),
+    onSnapshot(collection(db, "settings"), (s) => {
+      const m = {};
+      s.docs.forEach((d) => Object.assign(m, d.data()));
+      data.settings = m;
+      emit();
+    }, handleErr),
+    onSnapshot(collection(db, "winners"), (s) => {
+      const m = {};
+      s.docs.forEach((d) => {
+        const v = d.data();
+        m[v.poolId || d.id] = v;
+      });
+      data.winners = m;
+      emit();
+    }, handleErr),
+    onSnapshot(doc(db, "meta", "alerts"), (d) => {
+      data.alerts = d.exists() && Array.isArray(d.data().items) ? d.data().items : [];
+      emit();
+    }, handleErr)
   ];
 
   return () => unsubs.forEach((u) => u());
+}
+
+export async function createPoolAndTicketsLive(pool) {
+  if (!db) throw new Error("Firestore አልተገናኘም");
+  await setDoc(doc(db, "pools", pool.id), {
+    category: pool.category,
+    title: pool.title,
+    price: Number(pool.price),
+    total: Number(pool.total),
+    p1: Number(pool.p1),
+    p2: Number(pool.p2),
+    p3: Number(pool.p3),
+    locked: false,
+    status: "open",
+    createdAt: serverTimestamp()
+  });
+
+  const total = Math.min(500, Math.max(1, Number(pool.total) || 15));
+  const chunkSize = 400;
+  for (let start = 1; start <= total; start += chunkSize) {
+    const batch = writeBatch(db);
+    const end = Math.min(total, start + chunkSize - 1);
+    for (let i = start; i <= end; i++) {
+      const code = `T-${String(i).padStart(3, "0")}`;
+      const docId = `${pool.id}_${code}`;
+      batch.set(doc(db, "tickets", docId), {
+        poolId: pool.id,
+        ticket: code,
+        seq: i,
+        status: "Available",
+        paymentStatus: "None"
+      }, { merge: true });
+    }
+    await batch.commit();
+  }
 }
 
 export async function claimTicketLive({ ticketId, name, phone, paymentMethod, paymentRef }) {
