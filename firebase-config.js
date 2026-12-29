@@ -3,16 +3,10 @@ import {
   getAuth,
   signInWithEmailAndPassword,
   signOut,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {const firebaseConfig = {
-  apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
-  authDomain: "digaf-credit-hub-c6f6c.firebaseapp.com",
-  projectId: "digaf-credit-hub-c6f6c",
-  storageBucket: "digaf-credit-hub-c6f6c.firebasestorage.app",
-  messagingSenderId: "590084446784",
-  appId: "1:590084446784:web:2139488329a9fbef27dda5"
-};
+import {
   getFirestore,
   collection,
   doc,
@@ -22,64 +16,123 @@ import {const firebaseConfig = {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// የራስህን Firebase config እዚህ አስቀምጥ
-const firebaseConfig = {};
+const firebaseConfig = {
+  apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
+  authDomain: "digaf-credit-hub-c6f6c.firebaseapp.com",
+  projectId: "digaf-credit-hub-c6f6c",
+  storageBucket: "digaf-credit-hub-c6f6c.firebasestorage.app",
+  messagingSenderId: "590084446784",
+  appId: "1:590084446784:web:2139488329a9fbef27dda5"
+};
 
-export const app = initializeApp(firebaseConfig);
-export const auth = getAuth(app);
-export const db = getFirestore(app);
+export const hasValidConfig = Boolean(
+  firebaseConfig.apiKey &&
+  firebaseConfig.projectId &&
+  !String(firebaseConfig.apiKey).includes("AIzaSy...")
+);
+
+export const app = hasValidConfig ? initializeApp(firebaseConfig) : null;
+export const auth = app ? getAuth(app) : null;
+export const db = app ? getFirestore(app) : null;
 
 export async function loginAdmin(email, password) {
+  if (!auth) throw new Error("Firebase Auth አልተዋቀረም");
   const cred = await signInWithEmailAndPassword(auth, email, password);
   return cred.user;
 }
 
 export async function logoutAdmin() {
+  if (!auth) return;
   await signOut(auth);
 }
 
 export async function resetAdminPassword(email) {
+  if (!auth) throw new Error("Firebase Auth አልተዋቀረም");
   await sendPasswordResetEmail(auth, email);
 }
 
-export function subscribeLive(onUpdate) {
+export function watchAuth(cb) {
+  if (!auth) return () => {};
+  return onAuthStateChanged(auth, (user) => cb(user || null));
+}
+
+export function subscribeLive(onUpdate, onStatus) {
+  if (!db) {
+    onStatus?.("local", "Missing firebaseConfig");
+    return () => {};
+  }
+
   const data = { pools: [], tickets: [], settings: {}, winners: {}, alerts: [] };
+  let connectedOnce = false;
   const emit = () => onUpdate({ ...data });
 
+  const handleErr = (err) => {
+    console.error("Firestore live error:", err);
+    onStatus?.(connectedOnce ? "error" : "local", err?.message || "Live sync error");
+  };
+
+  const markLive = () => {
+    connectedOnce = true;
+    onStatus?.("live", "");
+  };
+
   const unsubs = [
-    onSnapshot(collection(db, "pools"), (s) => {
-      data.pools = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-      emit();
-    }, () => {}),
-    onSnapshot(collection(db, "tickets"), (s) => {
-      data.tickets = s.docs.map((d) => ({ id: d.id, ...d.data() }));
-      emit();
-    }, () => {}),
-    onSnapshot(collection(db, "settings"), (s) => {
-      const m = {};
-      s.docs.forEach((d) => Object.assign(m, d.data()));
-      data.settings = m;
-      emit();
-    }, () => {}),
-    onSnapshot(collection(db, "winners"), (s) => {
-      const m = {};
-      s.docs.forEach((d) => {
-        const v = d.data();
-        m[v.poolId || d.id] = v;
-      });
-      data.winners = m;
-      emit();
-    }, () => {}),
-    onSnapshot(doc(db, "meta", "alerts"), (d) => {
-      data.alerts = d.exists() && Array.isArray(d.data().items) ? d.data().items : [];
-      emit();
-    }, () => {})
+    onSnapshot(
+      collection(db, "pools"),
+      (s) => {
+        data.pools = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+        markLive();
+        emit();
+      },
+      handleErr
+    ),
+    onSnapshot(
+      collection(db, "tickets"),
+      (s) => {
+        data.tickets = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+        markLive();
+        emit();
+      },
+      handleErr
+    ),
+    onSnapshot(
+      collection(db, "settings"),
+      (s) => {
+        const m = {};
+        s.docs.forEach((d) => Object.assign(m, d.data()));
+        data.settings = m;
+        emit();
+      },
+      handleErr
+    ),
+    onSnapshot(
+      collection(db, "winners"),
+      (s) => {
+        const m = {};
+        s.docs.forEach((d) => {
+          const v = d.data();
+          m[v.poolId || d.id] = v;
+        });
+        data.winners = m;
+        emit();
+      },
+      handleErr
+    ),
+    onSnapshot(
+      doc(db, "meta", "alerts"),
+      (d) => {
+        data.alerts = d.exists() && Array.isArray(d.data().items) ? d.data().items : [];
+        emit();
+      },
+      handleErr
+    )
   ];
 
   return () => unsubs.forEach((u) => u());
 }
 
 export async function claimTicketLive({ ticketId, name, phone, paymentMethod, paymentRef }) {
+  if (!db) throw new Error("Firestore አልተገናኘም");
   const cleanRef = (paymentRef || "").trim() || "PENDING-VERIFY";
   await setDoc(doc(db, "ticket_payments", ticketId), {
     ticketId,
@@ -97,6 +150,7 @@ export async function claimTicketLive({ ticketId, name, phone, paymentMethod, pa
 }
 
 export async function verifyTicketLive(ticketId) {
+  if (!db) throw new Error("Firestore አልተገናኘም");
   await updateDoc(doc(db, "tickets", ticketId), {
     status: "Claimed",
     paymentStatus: "Verified",
@@ -105,5 +159,6 @@ export async function verifyTicketLive(ticketId) {
 }
 
 export async function saveAlertsMeta(items) {
+  if (!db) throw new Error("Firestore አልተገናኘም");
   await setDoc(doc(db, "meta", "alerts"), { items, updatedAt: serverTimestamp() }, { merge: true });
 }
