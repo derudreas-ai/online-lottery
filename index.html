@@ -134,10 +134,29 @@
           <h2>🎡 Live Draw Drum — <span id="livePoolLabel">10000</span></h2>
           <span id="liveDrawStatus" class="pill">● Ready</span>
         </div>
-        <div class="winner-slots">
-          <div class="slot slot-gold"><span>🥇 1ኛ (10,000)</span><strong id="liveWin1">-</strong></div>
-          <div class="slot slot-silver"><span>🥈 2ኛ (2,000)</span><strong id="liveWin2">-</strong></div>
-          <div class="slot slot-bronze"><span>🥉 3ኛ (1,000)</span><strong id="liveWin3">-</strong></div>
+
+        <div class="drum-stage">
+          <div id="drumTicketDisplay" class="drum-ticket">T-000</div>
+          <small id="drumSubtitle" class="muted">የተቆረጡ ቲኬቶች እየተጠበቁ ነው...</small>
+          <div class="drum-controls">
+            <select id="drawTierSelect" aria-label="ሽልማት ደረጃ">
+              <option value="1">🥇 1ኛ ሽልማት (10,000)</option>
+              <option value="2">🥈 2ኛ ሽልማት (2,000)</option>
+              <option value="3">🥉 3ኛ ሽልማት (1,000)</option>
+            </select>
+            <select id="drawDurationSelect" aria-label="የሽክርክሪት ጊዜ">
+              <option value="10">10 ሰከንድ</option>
+              <option value="15" selected>15 ሰከንድ</option>
+              <option value="20">20 ሰከንድ</option>
+            </select>
+            <button id="btnStartLiveDraw" type="button" class="btn btn-gold">🎡 Live Draw አስጀምር</button>
+          </div>
+        </div>
+
+        <div class="winner-slots" style="margin-top:16px;">
+          <div class="slot slot-gold"><span>🥇 1ኛ</span><strong id="liveWin1">-</strong></div>
+          <div class="slot slot-silver"><span>🥈 2ኛ</span><strong id="liveWin2">-</strong></div>
+          <div class="slot slot-bronze"><span>🥉 3ኛ</span><strong id="liveWin3">-</strong></div>
         </div>
       </div>
     </section>
@@ -231,6 +250,16 @@
         <button id="btnCloseAlertModal" type="button" class="btn btn-ghost btn-sm">✕</button>
       </div>
       <div id="alertList" class="stack"></div>
+    </div>
+  </div>
+
+  <div id="winnerModal" class="modal-backdrop" aria-hidden="true" hidden>
+    <div class="modal-card winner-modal-card">
+      <div class="card-head">
+        <h3>🎉 Congratulations!</h3>
+        <button id="btnCloseWinnerModal" type="button" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div id="winnerModalBody" class="stack" style="text-align:center;"></div>
     </div>
   </div>
 
