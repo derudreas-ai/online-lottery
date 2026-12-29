@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; img-src 'self' data: https:; frame-ancestors 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://*.firebasestorage.app; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src 'self' data: https:;" />
   <title>DS Draw — Multi-Pool Lottery</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -13,12 +13,7 @@
       <div class="logo-badge">DS</div>
       <div>
         <div class="brand-title">DS Draw</div>
-        <div class="brand-badges" aria-label="Features">
-          <span class="fx-pill">⚡ Multi-Pool</span>
-          <span class="fx-pill fx-live">🔄 Live Sync</span>
-          <span class="fx-pill fx-shield">🛡️ Masked Pay</span>
-          <span class="fx-pill fx-tg">✈️ TG Deep-Link</span>
-        </div>
+        <div class="brand-motto">Pick Smart · Win Live</div>
       </div>
     </div>
 
@@ -33,7 +28,7 @@
       <button id="btnAdminLogout" type="button" class="btn btn-danger" style="display:none;">ውጣ</button>
       <button id="btnSoundToggle" type="button" class="btn btn-light">🔊 ድምጽ: ON</button>
       <button id="btnNotif" type="button" class="btn btn-teal">🔔 Alert</button>
-      <span id="modePill" class="pill">• Connecting</span>
+      <span id="modePill" class="pill" data-mode="connecting">• Connecting</span>
     </div>
   </header>
 
