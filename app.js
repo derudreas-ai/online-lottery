@@ -169,7 +169,20 @@ function toast(msg) {
 function setModePill(mode, detail = "") {
   const pill = $("modePill");
   if (!pill) return;
-  pill.textContent = mode === "live" ? "● Live Sync" : mode === "error" ? "● Sync Error" : "● Local Mode";
+  const current = pill.dataset.mode || "";
+  if (mode === "live") {
+    pill.textContent = "● Live Sync";
+    pill.dataset.mode = "live";
+  } else if (mode === "error" && current !== "live") {
+    pill.textContent = "● Sync Error";
+    pill.dataset.mode = "error";
+  } else if (mode === "connecting" && current !== "live") {
+    pill.textContent = "• Connecting";
+    pill.dataset.mode = "connecting";
+  } else if (mode !== "live" && current !== "live") {
+    pill.textContent = "● Local Mode";
+    pill.dataset.mode = "local";
+  }
   pill.title = detail || mode;
 }
 
@@ -772,7 +785,7 @@ if (!document.querySelector(".pane.active")) {
 }
 applyDeepLinkSelection();
 renderAll();
-setModePill("local");
+setModePill(fb.hasValidConfig ? "connecting" : "local");
 
 if (fb.watchAuth) {
   fb.watchAuth((user) => {
