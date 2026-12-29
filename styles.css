@@ -308,6 +308,21 @@ textarea:focus {
   color: var(--text);
 }
 
+#btnQuickClaim[hidden],
+.claim-receipt[hidden] {
+  display: none;
+}
+
+.claim-receipt {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(22, 163, 74, 0.18);
+  border: 1px solid var(--success);
+  color: #bbf7d0;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
 /* Pool Chips & Stats */
 .draw-selector {
   display: flex;
