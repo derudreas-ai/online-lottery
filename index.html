@@ -2,7 +2,7 @@
 <html lang="am">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#5b21b6" />
   <title>DS Draw | Multi-Pool ሪል-ታይም ኦንላይን ሎተሪ</title>
   <link rel="manifest" href="manifest.json" />
@@ -37,7 +37,7 @@
   </div>
 
   <main class="container">
-    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <div id="toasts" class="toasts"></div>
 
     <nav class="tabs">
       <button class="tab active" data-pane="playPane">🎟️ ቲኬት & ክፍያ</button>
@@ -73,12 +73,12 @@
           <h3>💳 የክፍያ ቁጥሮች (1-Tap Copy)</h3>
           <div class="pay-box">
             <div class="pay-row"><span>Telebirr: <strong id="payTelebirr">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payTelebirr">Copy</button></div>
-            <div class="pay-row"><span>eBirr: <strong id="payEbirr">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payEBirr">Copy</button></div>
+            <div class="pay-row"><span>eBirr: <strong id="payEbirr">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payEbirr">Copy</button></div>
             <div class="pay-row"><span>CBE: <strong id="payCbe">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payCbe">Copy</button></div>
           </div>
 
           <h3>⚡ 2-Step Hold / Bulk ቁረጣ</h3>
-          <div class="stack" data-claim-form>
+          <div class="stack">
             <input id="pName" type="text" placeholder="ሙሉ ስም" />
             <div class="row">
               <input id="pPhone" type="tel" placeholder="ስልክ (09...)" />
@@ -89,7 +89,7 @@
               </select>
             </div>
             <input id="pRef" type="text" placeholder="የደረሰኝ ቁጥር / Ref (ለHold ባዶ መተው ይቻላል)" />
-            <button id="btnQuickClaim" type="button" class="btn btn-primary" data-busy-text="እየተላከ ነው...">🎟️ የተመረጡትን ቲኬቶች ያዝ / ላክ</button>
+            <button id="btnQuickClaim" type="button" class="btn btn-primary">🎟️ የተመረጡትን ቲኬቶች ያዝ / ላክ</button>
           </div>
 
           <h3 style="margin-top:14px;">🔎 የእኔ ቲኬቶች (በስልክ ፈልግ)</h3>
@@ -152,7 +152,7 @@
     <!-- ADMIN PANE -->
     <section id="adminPane" class="pane">
       <div class="grid-2">
-        <div class="card" data-settings-form>
+        <div class="card">
           <h3>💳 የክፍያ አካውንቶች & Live Links</h3>
           <div class="stack">
             <input id="cfgTelebirr" type="text" placeholder="Telebirr ቁጥር" />
@@ -161,11 +161,11 @@
             <input id="cfgTg" type="url" placeholder="Telegram Group Link" />
             <input id="cfgTt" type="url" placeholder="TikTok Live Link" />
             <input id="cfgYt" type="url" placeholder="YouTube Live Link" />
-            <button id="btnSaveSettings" type="button" class="btn btn-primary" data-busy-text="እየተቀመጠ ነው...">💾 አስቀምጥ</button>
+            <button id="btnSaveSettings" type="button" class="btn btn-primary">💾 አስቀምጥ</button>
           </div>
         </div>
 
-        <div class="card" data-pool-form>
+        <div class="card">
           <div class="card-head">
             <h3>🎰 አዲስ ዕጣ (Pool) ፍጠር (እስከ 1,000 ቲኬት)</h3>
             <button id="btnClearPoolForm" type="button" class="btn btn-ghost btn-sm">አዲስ Form</button>
@@ -193,7 +193,7 @@
               <input id="poolP3" type="number" placeholder="3ኛ ሽልማት" />
             </div>
             <div class="row">
-              <button id="btnSavePool" type="button" class="btn btn-primary" data-busy-text="እየተፈጠረ ነው...">🎰 ዕጣ & ቲኬቶች ጀነሬት አድርግ</button>
+              <button id="btnSavePool" type="button" class="btn btn-primary">🎰 ዕጣ & ቲኬቶች ጀነሬት አድርግ</button>
               <button id="btnStart5Min" type="button" class="btn btn-gold">⏱️ 5 ደቂቃ ቆጠራ</button>
             </div>
           </div>
@@ -219,25 +219,25 @@
       </div>
 
       <div class="grid-2">
-        <div class="card" data-winners-form>
+        <div class="card">
           <h3>🏆 ውጤት ይፋ አድርግ (ለተመረጠው ዕጣ)</h3>
           <div class="row">
             <input id="win1" type="text" placeholder="1ኛ ቲኬት (T-001)" />
             <input id="win2" type="text" placeholder="2ኛ ቲኬት (T-004)" />
             <input id="win3" type="text" placeholder="3ኛ ቲኬት (T-012)" />
-            <button id="btnPublishWinners" type="button" class="btn btn-gold" data-busy-text="እየተላከ ነው...">🏆 አስተላልፍ</button>
+            <button id="btnPublishWinners" type="button" class="btn btn-gold">🏆 አስተላልፍ</button>
           </div>
         </div>
 
-        <div class="card" data-alert-form>
+        <div class="card">
           <h3>📣 Broadcast Alert + Telegram Voice Link</h3>
           <div class="stack">
             <input id="alertAmInput" type="text" placeholder="የአማርኛ ማስታወቂያ (ባዶ ከሆነ የቀሩ ቲኬቶችን ይጽፋል)" />
             <input id="alertEnInput" type="text" placeholder="English promo (optional)" />
             <input id="alertVoiceUrl" type="url" placeholder="Telegram Voice Note / Post Link (optional)" />
             <div class="row">
-              <button id="btnSendScarcityAlert" type="button" class="btn btn-teal" data-busy-text="እየተላከ ነው...">⚡ የቀሩ ቲኬቶች Alert</button>
-              <button id="btnSendCustomAlert" type="button" class="btn btn-primary" data-busy-text="እየተላከ ነው...">📣 በድምጽ & Alert ላክ</button>
+              <button id="btnSendScarcityAlert" type="button" class="btn btn-teal">⚡ የቀሩ ቲኬቶች Alert</button>
+              <button id="btnSendCustomAlert" type="button" class="btn btn-primary">📣 በድምጽ & Alert ላክ</button>
             </div>
           </div>
         </div>
@@ -246,7 +246,7 @@
   </main>
 
   <!-- ALERT INBOX MODAL -->
-  <div id="alertModal" class="modal-backdrop" aria-hidden="true" hidden>
+  <div id="alertModal" class="modal-backdrop" aria-hidden="true">
     <div class="modal-card">
       <div class="card-head">
         <h3>🔔 ማስታወቂያዎች & ቀሪ ቲኬት Alert</h3>
@@ -268,7 +268,7 @@
   </div>
 
   <!-- CELEBRATION POPUP -->
-  <div id="celebrateModal" class="celebrate-backdrop" aria-hidden="true" hidden>
+  <div id="celebrateModal" class="celebrate-backdrop" aria-hidden="true">
     <div class="celebrate-card">
       <div class="confetti">🎉🏆🎊</div>
       <h2>Congratulations! እንኳን ደስ አለዎት!</h2>
@@ -278,7 +278,7 @@
   </div>
 
   <!-- ADMIN LOGIN MODAL -->
-  <div id="adminModal" class="modal-backdrop" aria-hidden="true" hidden>
+  <div id="adminModal" class="modal-backdrop" aria-hidden="true">
     <div class="modal-card">
       <div class="card-head">
         <h3>🔐 Admin Login</h3>
@@ -289,7 +289,7 @@
         <input id="adminPasswordInput" type="password" required placeholder="Password" />
         <p id="adminLoginError" class="error-text"></p>
         <div class="row">
-          <button type="submit" class="btn btn-primary" data-busy-text="እየገባ ነው...">ግባ</button>
+          <button type="submit" class="btn btn-primary">ግባ</button>
           <button id="btnResetPassword" type="button" class="btn btn-ghost">Reset Email ላክ</button>
         </div>
       </form>
