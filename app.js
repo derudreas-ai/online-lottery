@@ -87,6 +87,7 @@ let state = loadState();
 let soundEnabled = true;
 let lastClaimReceipt = "";
 let isDrawing = false;
+let countdownAlertedFor = 0;
 
 function saveLocal() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, selectedTickets: [] }));
@@ -192,11 +193,11 @@ async function computeAuditHash(payload) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
 }
 
-function renderHopperBalls(pool, activeCode = "") {
+function renderHopperBalls(pool, activeCode = "", swirling = false) {
   const host = $("hopperBalls");
   if (!host) return;
-  const total = Math.min(100, Math.max(15, Number(pool?.total) || 15));
-  const count = Math.min(24, total);
+  const total = Math.min(500, Math.max(15, Number(pool?.total) || 15));
+  const count = Math.min(28, total);
   const codes = Array.from({ length: count }, (_, i) => {
     const num = Math.floor((i * total) / count) + 1;
     return `T-${String(Math.min(total, num)).padStart(3, "0")}`;
@@ -206,11 +207,14 @@ function renderHopperBalls(pool, activeCode = "") {
   host.innerHTML = codes
     .map((code, idx) => {
       const color = HOPPER_COLORS[idx % HOPPER_COLORS.length];
-      const left = 4 + ((idx * 19) % 88);
-      const top = 8 + ((idx * 27) % 78);
+      const angle = (idx / count) * Math.PI * 2;
+      const radiusX = swirling ? 36 : 30;
+      const radiusY = swirling ? 34 : 28;
+      const left = Math.max(6, Math.min(82, 44 + Math.cos(angle) * radiusX));
+      const top = Math.max(10, Math.min(76, 44 + Math.sin(angle) * radiusY));
       const activeClass = code === activeCode ? "pop-active" : "";
-      const delay = `${(idx % 6) * 0.22}s`;
-      return `<span class="hopper-ball ${activeClass}" style="left:${left}%;top:${top}%;background:${color};animation-delay:${delay};">${code}</span>`;
+      const dur = swirling ? "0.45s" : "1.6s";
+      return `<span class="hopper-ball ${activeClass}" style="left:${left}%;top:${top}%;background:${color};animation-duration:${dur};">${code}</span>`;
     })
     .join("");
 }
@@ -360,7 +364,7 @@ function renderAll() {
 
   renderTelegramPreview();
   renderWinnersBoard(pool);
-  renderHopperBalls(pool);
+  renderHopperBalls(pool, "", false);
   if (lastClaimReceipt) setClaimButtonHidden(true, lastClaimReceipt);
 }
 
@@ -441,7 +445,7 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   const display = $("drumTicketDisplay");
   const status = $("liveDrawStatus");
   const sub = $("drumSubtitle");
-  if (status) status.textContent = "● 10s Hopper Spinning";
+  if (status) status.textContent = "● 10s Flask Swirling";
   display?.classList.remove("won");
   display?.classList.add("spinning");
 
@@ -454,9 +458,9 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
         display.textContent = sample.ticket;
         display.style.background = `linear-gradient(135deg, ${fairPick(HOPPER_COLORS)}, #0f172a)`;
       }
-      renderHopperBalls(pool, sample.ticket);
+      renderHopperBalls(pool, sample.ticket, elapsed < 9);
       if (sub) {
-        const phase = elapsed < 6 ? "ፈጣን መብላላት" : elapsed < 9 ? "ፍጥነት እየቀነሰ ነው" : "ውጤት እየተወሰነ ነው";
+        const phase = elapsed < 6 ? "በጠርሙሱ ውስጥ እየተሽከረከረ ነው" : elapsed < 9 ? "ፍጥነት እየቀነሰ ነው" : "አሸናፊ ፖፕ አፕ እየወጣ ነው";
         sub.textContent = `${phase} (${candidates.length} ዕጩ)... ${Math.max(0, Math.ceil(seconds - elapsed))}s`;
       }
       if (elapsed >= seconds) return resolve();
@@ -472,7 +476,7 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
     display.classList.add("won");
     display.textContent = chosen.ticket;
   }
-  renderHopperBalls(pool, chosen.ticket);
+  renderHopperBalls(pool, chosen.ticket, false);
   if (sub) sub.textContent = `አሸናፊ ተረጋግጧል: ${chosen.ticket}`;
   if (status) status.textContent = "● Winner Selected";
 
@@ -624,7 +628,18 @@ $("btnExportCsv")?.addEventListener("click", () => {
 
 setInterval(() => {
   const rem = Math.max(0, Math.floor((state.countdownEnd - Date.now()) / 1000));
-  if ($("countdownBadge")) $("countdownBadge").textContent = `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`;
+  if ($("countdownBadge")) {
+    $("countdownBadge").textContent = `${String(Math.floor(rem / 60)).padStart(2, "0")}:${String(rem % 60).padStart(2, "0")}`;
+  }
+  if (rem === 0 && state.countdownEnd !== countdownAlertedFor) {
+    countdownAlertedFor = state.countdownEnd;
+    toast("⏰ የ5 ደቂቃ ጊዜ አልቋል! Live Draw ወይም አዲስ ዙር ይጀምሩ።");
+    if (soundEnabled && "speechSynthesis" in window) {
+      const u = new SpeechSynthesisUtterance("የ5 ደቂቃ ጊዜ አልቋል።");
+      u.lang = "am-ET";
+      speechSynthesis.speak(u);
+    }
+  }
 }, 1000);
 
 applyTheme(localStorage.getItem(THEME_KEY) || "light");
