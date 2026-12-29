@@ -1,11 +1,10 @@
 <!DOCTYPE html>
-<html lang="am">
+<html lang="am" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#5b21b6" />
+  <meta name="theme-color" content="#b45309" />
   <title>DS Draw | Multi-Pool ሪል-ታይም ኦንላይን ሎተሪ</title>
-  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,10 +13,15 @@
       <div class="logo">DS</div>
       <div>
         <h1>DS Draw</h1>
-        <p>Multi-Pool · Bulk Claim · Manual Release · Telegram Digest · CSV · TTS</p>
+        <p>Multi-Pool · Live Sync · Masked Pay · Vertical Telegram Post</p>
       </div>
     </div>
     <div class="topbar-right">
+      <select id="themeSelect" class="theme-select" aria-label="Theme">
+        <option value="light">☀️ Light White</option>
+        <option value="gold">✨ Warm Gold</option>
+        <option value="dark">🌙 Dark</option>
+      </select>
       <span id="adminSessionLabel" class="muted"></span>
       <button id="btnOpenAdminLogin" type="button" class="btn btn-ghost btn-sm">🔐 Admin</button>
       <button id="btnAdminLogout" type="button" class="btn btn-danger btn-sm" style="display:none;">ውጣ</button>
@@ -30,9 +34,9 @@
   <div class="live-bar">
     <strong class="muted">ቀጥታ ላይቭ:</strong>
     <div class="live-links">
-      <a id="linkTg" class="live-btn live-tg disabled" target="_blank" rel="noopener">✈️ Telegram</a>
-      <a id="linkTt" class="live-btn live-tt disabled" target="_blank" rel="noopener">🎵 TikTok</a>
-      <a id="linkYt" class="live-btn live-yt disabled" target="_blank" rel="noopener">▶️ YouTube</a>
+      <a id="linkTg" class="live-btn disabled" target="_blank" rel="noopener">✈️ Telegram</a>
+      <a id="linkTt" class="live-btn disabled" target="_blank" rel="noopener">🎵 TikTok</a>
+      <a id="linkYt" class="live-btn disabled" target="_blank" rel="noopener">▶️ YouTube</a>
     </div>
   </div>
 
@@ -46,22 +50,25 @@
       <button id="adminTabBtn" class="tab" data-pane="adminPane" style="display:none;">⚙️ Admin Panel</button>
     </nav>
 
-    <!-- PLAY PANE -->
     <section id="playPane" class="pane active">
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
             <h2 id="poolTitleView">ዕጣ ይምረጡ</h2>
-            <span id="countdownBadge" class="countdown">ዝግጁ</span>
+            <span id="countdownBadge" class="countdown">05:00</span>
           </div>
           <div id="poolChips" class="draw-selector"></div>
           <div class="stats">
             <div class="stat"><small>ዋጋ</small><strong id="stPrice">0</strong></div>
             <div class="stat"><small>ጠቅላላ</small><strong id="stTotal">0</strong></div>
-            <div class="stat"><small>ወረፋ / ቀሪ</small><strong id="stPending">0</strong></div>
+            <div class="stat"><small>ተይዟል / ቀሪ</small><strong id="stPending">0</strong></div>
             <div class="stat"><small>Verified</small><strong id="stVerified">0</strong></div>
           </div>
-          <p id="prizeSummary" class="muted"></p>
+          <div class="prize-tiers">
+            <span class="tier tier-gold">🥇 1ኛ: <strong id="p1Val">10,000</strong></span>
+            <span class="tier tier-silver">🥈 2ኛ: <strong id="p2Val">2,000</strong></span>
+            <span class="tier tier-bronze">🥉 3ኛ: <strong id="p3Val">1,000</strong></span>
+          </div>
           <div class="row" style="margin-bottom:8px;">
             <small id="selectedTicketsLabel" class="muted">የተመረጡ ቲኬቶች: ምንም</small>
             <button id="btnClearSelection" type="button" class="btn btn-ghost btn-sm">ምርጫ አጽዳ</button>
@@ -70,16 +77,25 @@
         </div>
 
         <div class="card">
-          <h3>💳 የክፍያ ቁጥሮች (1-Tap Copy)</h3>
+          <h3>💳 የክፍያ ቁጥሮች (Copy ሲጫኑ ሙሉው ይቀዳል)</h3>
           <div class="pay-box">
-            <div class="pay-row"><span>Telebirr: <strong id="payTelebirr">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payTelebirr">Copy</button></div>
-            <div class="pay-row"><span>eBirr: <strong id="payEbirr">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payEbirr">Copy</button></div>
-            <div class="pay-row"><span>CBE: <strong id="payCbe">-</strong></span><button type="button" class="btn btn-ghost btn-sm" data-copy="payCbe">Copy</button></div>
+            <div class="pay-row">
+              <span>Telebirr: <strong id="payTelebirrMask">••••</strong></span>
+              <button type="button" class="btn btn-gold btn-sm" data-copy-secret="telebirr">Copy</button>
+            </div>
+            <div class="pay-row">
+              <span>eBirr: <strong id="payEbirrMask">••••</strong></span>
+              <button type="button" class="btn btn-silver btn-sm" data-copy-secret="ebirr">Copy</button>
+            </div>
+            <div class="pay-row">
+              <span>CBE: <strong id="payCbeMask">••••</strong></span>
+              <button type="button" class="btn btn-bronze btn-sm" data-copy-secret="cbe">Copy</button>
+            </div>
           </div>
 
-          <h3>⚡ 2-Step Hold / Bulk ቁረጣ</h3>
+          <h3>⚡ ቲኬት ቁረጣ (Ref ኦፕሽናል ነው)</h3>
           <div class="stack" data-claim-form>
-            <input id="pName" type="text" placeholder="ሙሉ ስም" />
+            <input id="pName" type="text" placeholder="ሙሉ ስም (ለምሳሌ: ሄደን ተስፋዬ)" />
             <div class="row">
               <input id="pPhone" type="tel" placeholder="ስልክ (09...)" />
               <select id="pMethod">
@@ -88,8 +104,8 @@
                 <option value="CBE">CBE</option>
               </select>
             </div>
-            <input id="pRef" type="text" placeholder="የደረሰኝ ቁጥር / Ref (ለHold ባዶ መተው ይቻላል)" />
-            <button id="btnQuickClaim" type="button" class="btn btn-primary" data-busy-text="እየተላከ ነው...">🎟️ የተመረጡትን ቲኬቶች ያዝ / ላክ</button>
+            <input id="pRef" type="text" placeholder="የደረሰኝ ቁጥር / Ref (አማራጭ - ባዶ ቢሆንም ይልፋል)" />
+            <button id="btnQuickClaim" type="button" class="btn btn-primary" data-busy-text="እየተላከ ነው...">🎟️ የተመረጡትን ቲኬቶች ያዝ</button>
           </div>
 
           <h3 style="margin-top:14px;">🔎 የእኔ ቲኬቶች (በስልክ ፈልግ)</h3>
@@ -102,7 +118,7 @@
       </div>
 
       <div class="card">
-        <h3>📋 ሪል-ታይም የቲኬቶች ሁኔታ (ለተመረጠው ዕጣ)</h3>
+        <h3>📋 ሪል-ታይም የቲኬቶች ሁኔታ (Privacy: ስም በምህጻረ ቃል)</h3>
         <div class="table-wrap">
           <table>
             <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ክፍያ</th><th>ሁኔታ</th></tr></thead>
@@ -112,172 +128,83 @@
       </div>
     </section>
 
-    <!-- LIVE DRAW PANE -->
     <section id="livePane" class="pane">
       <div class="card">
         <div class="card-head">
-          <h2>🎡 Live Draw Drum — <span id="livePoolLabel">ዕጣ</span></h2>
-          <span id="liveDrawStatus" class="pill">● Waiting</span>
+          <h2>🎡 Live Draw Drum — <span id="livePoolLabel">10000</span></h2>
+          <span id="liveDrawStatus" class="pill">● Ready</span>
         </div>
-        <div class="drum-stage">
-          <div id="drumBottle" class="drum-bottle">
-            <div class="drum-cap">DS</div>
-            <div id="drumTickets" class="drum-tickets"></div>
-            <div id="drumDisplay" class="drum-display">T-000</div>
-          </div>
-          <div class="drum-info">
-            <p class="muted">የተመረጠው ዕጣ ተሳታፊዎች በተመሳሳይ ሰዓት የሚሽከረከረውን ዕጣ እና አሸናፊውን ቲኬት ያያሉ።</p>
-            <div class="winner-slots">
-              <div class="slot"><span>🥇 1ኛ</span><strong id="liveWin1">-</strong></div>
-              <div class="slot"><span>🥈 2ኛ</span><strong id="liveWin2">-</strong></div>
-              <div class="slot"><span>🥉 3ኛ</span><strong id="liveWin3">-</strong></div>
-            </div>
-            <div class="row" style="margin-top:12px;">
-              <button id="btnTriggerLiveDraw" type="button" class="btn btn-gold">🎡 Live Draw አሽከርክር & ይፋ አድርግ</button>
-              <button id="btnReplayCelebrate" type="button" class="btn btn-teal">🎉 Celebration ድገም</button>
-            </div>
-          </div>
+        <div class="winner-slots">
+          <div class="slot slot-gold"><span>🥇 1ኛ (10,000)</span><strong id="liveWin1">-</strong></div>
+          <div class="slot slot-silver"><span>🥈 2ኛ (2,000)</span><strong id="liveWin2">-</strong></div>
+          <div class="slot slot-bronze"><span>🥉 3ኛ (1,000)</span><strong id="liveWin3">-</strong></div>
         </div>
       </div>
     </section>
 
-    <!-- WINNERS PANE -->
     <section id="winnersPane" class="pane">
       <div class="card">
-        <h2>🏆 አሸናፊዎች (በየዕጣው)</h2>
+        <h2>🏆 አሸናፊዎች</h2>
         <div id="winnersList"></div>
       </div>
     </section>
 
-    <!-- ADMIN PANE -->
     <section id="adminPane" class="pane">
       <div class="grid-2">
-        <div class="card" data-settings-form>
+        <div class="card">
           <h3>💳 የክፍያ አካውንቶች & Live Links</h3>
           <div class="stack">
             <input id="cfgTelebirr" type="text" placeholder="Telebirr ቁጥር" />
             <input id="cfgEbirr" type="text" placeholder="eBirr ቁጥር" />
             <input id="cfgCbe" type="text" placeholder="CBE Account ቁጥር" />
-            <input id="cfgTg" type="url" placeholder="Telegram Group Link" />
-            <input id="cfgTt" type="url" placeholder="TikTok Live Link" />
-            <input id="cfgYt" type="url" placeholder="YouTube Live Link" />
-            <button id="btnSaveSettings" type="button" class="btn btn-primary" data-busy-text="እየተቀመጠ ነው...">💾 አስቀምጥ</button>
+            <input id="cfgTg" type="url" placeholder="Telegram Link" />
+            <input id="cfgTt" type="url" placeholder="TikTok Link" />
+            <input id="cfgYt" type="url" placeholder="YouTube Link" />
+            <button id="btnSaveSettings" type="button" class="btn btn-primary">💾 አስቀምጥ</button>
           </div>
         </div>
 
-        <div class="card" data-pool-form>
-          <div class="card-head">
-            <h3>🎰 አዲስ ዕጣ (Pool) ፍጠር (እስከ 1,000 ቲኬት)</h3>
-            <button id="btnClearPoolForm" type="button" class="btn btn-ghost btn-sm">አዲስ Form</button>
-          </div>
-          <p id="poolLockNotice" class="muted">ነባር የቆረጡ ሰዎች ዕጣና ቲኬት ሳይነካ አዲስ ዕጣ ይፈጠራል።</p>
+        <div class="card">
+          <h3>📣 Alert & Vertical Telegram Ready Post</h3>
           <div class="stack">
-            <input id="poolEditId" type="hidden" />
+            <input id="alertAmInput" type="text" placeholder="የአማርኛ ማስታወቂያ (ባዶ ከሆነ የቀሩ ቲኬቶችን ይጽፋል)" />
             <div class="row">
-              <select id="poolCategory">
-                <option value="ወርቅ">🥇 ወርቅ</option>
-                <option value="መኪና">🚗 መኪና</option>
-                <option value="ኮንዶሚኒየም">🏢 ኮንዶሚኒየም</option>
-                <option value="ሞባይል">📱 ሞባይል</option>
-                <option value="ልዩ ዕጣ">✨ ልዩ ዕጣ</option>
-              </select>
-              <input id="poolTitle" type="text" placeholder="የዕጣ ስም (ለምሳሌ: 10000)" />
+              <button id="btnSendScarcityAlert" type="button" class="btn btn-teal">⚡ ቀሪ ቲኬቶች Alert</button>
+              <button id="btnCopyTelegramPost" type="button" class="btn btn-gold">✈️ Copy Telegram Post</button>
             </div>
-            <div class="row">
-              <input id="poolPrice" type="number" min="1" placeholder="የቲኬት ዋጋ (ብር)" />
-              <input id="poolTotal" type="number" min="1" max="1000" placeholder="የቲኬት ብዛት (1 - 1000)" />
-            </div>
-            <div class="row">
-              <input id="poolP1" type="number" placeholder="1ኛ ሽልማት" />
-              <input id="poolP2" type="number" placeholder="2ኛ ሽልማት" />
-              <input id="poolP3" type="number" placeholder="3ኛ ሽልማት" />
-            </div>
-            <div class="row">
-              <button id="btnSavePool" type="button" class="btn btn-primary" data-busy-text="እየተፈጠረ ነው...">🎰 ዕጣ & ቲኬቶች ጀነሬት አድርግ</button>
-              <button id="btnStart5Min" type="button" class="btn btn-gold">⏱️ 5 ደቂቃ ቆጠራ</button>
-            </div>
+            <div id="telegramPostPreview" class="tg-preview"></div>
           </div>
-          <div id="adminPoolList" style="margin-top:12px;"></div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h3>✅ ሪል-ታይም ክፍያ & Hold ማረጋገጫ (Manual Release)</h3>
+          <h3>✅ Admin Verification & Manual Claim</h3>
           <div class="row">
-            <input id="adminSearch" type="text" placeholder="ፈልግ: T-004, ስም, ስልክ, Ref" />
-            <button id="btnCopyTelegramDigest" type="button" class="btn btn-teal btn-sm">✈️ Copy Telegram Digest</button>
+            <input id="adminSearch" type="text" placeholder="ፈልግ: T-004, ስም" />
             <button id="btnExportCsv" type="button" class="btn btn-ghost btn-sm">📥 Export CSV</button>
           </div>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ስልክ & Ref</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
+            <thead><tr><th>ቲኬት</th><th>ተሳታፊ</th><th>ሁኔታ</th><th>እርምጃ</th></tr></thead>
             <tbody id="adminVerifyBody"></tbody>
           </table>
-        </div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card" data-winners-form>
-          <h3>🏆 ውጤት ይፋ አድርግ (ለተመረጠው ዕጣ)</h3>
-          <div class="row">
-            <input id="win1" type="text" placeholder="1ኛ ቲኬት (T-004)" />
-            <input id="win2" type="text" placeholder="2ኛ ቲኬት (T-011)" />
-            <input id="win3" type="text" placeholder="3ኛ ቲኬት (T-013)" />
-            <button id="btnPublishWinners" type="button" class="btn btn-gold" data-busy-text="እየተላከ ነው...">🏆 አስተላልፍ</button>
-          </div>
-        </div>
-
-        <div class="card" data-alert-form>
-          <h3>📣 Broadcast Alert + Telegram Voice Link</h3>
-          <div class="stack">
-            <input id="alertAmInput" type="text" placeholder="የአማርኛ ማስታወቂያ (ባዶ ከሆነ የቀሩ ቲኬቶችን ይጽፋል)" />
-            <input id="alertEnInput" type="text" placeholder="English promo (optional)" />
-            <input id="alertVoiceUrl" type="url" placeholder="Telegram Voice Note / Post Link (optional)" />
-            <div class="row">
-              <button id="btnSendScarcityAlert" type="button" class="btn btn-teal" data-busy-text="እየተላከ ነው...">⚡ የቀሩ ቲኬቶች Alert</button>
-              <button id="btnSendCustomAlert" type="button" class="btn btn-primary" data-busy-text="እየተላከ ነው...">📣 በድምጽ & Alert ላክ</button>
-            </div>
-          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ALERT INBOX MODAL -->
   <div id="alertModal" class="modal-backdrop" aria-hidden="true" hidden>
     <div class="modal-card">
       <div class="card-head">
-        <h3>🔔 ማስታወቂያዎች & ቀሪ ቲኬት Alert</h3>
-        <div class="row">
-          <button id="btnEnablePush" type="button" class="btn btn-teal btn-sm">Push ፍቀድ</button>
-          <button id="btnCloseAlertModal" type="button" class="btn btn-ghost btn-sm">✕</button>
-        </div>
-      </div>
-      <div class="row" style="margin-bottom:10px;">
-        <select id="alertLang">
-          <option value="am">🇪🇹 አማርኛ (TTS + Alarm)</option>
-          <option value="en">🇬🇧 English (TTS + Alarm)</option>
-          <option value="both">🌐 ሁለቱም (Amharic + English)</option>
-        </select>
-        <button id="btnSpeakLatestAlert" type="button" class="btn btn-gold btn-sm">🔊 አሁን አሰማ</button>
+        <h3>🔔 ማስታወቂያዎች & Telegram Post</h3>
+        <button id="btnCloseAlertModal" type="button" class="btn btn-ghost btn-sm">✕</button>
       </div>
       <div id="alertList" class="stack"></div>
     </div>
   </div>
 
-  <!-- CELEBRATION POPUP -->
-  <div id="celebrateModal" class="celebrate-backdrop" aria-hidden="true" hidden>
-    <div class="celebrate-card">
-      <div class="confetti">🎉🏆🎊</div>
-      <h2>Congratulations! እንኳን ደስ አለዎት!</h2>
-      <p id="celebrateText" class="celebrate-winner"></p>
-      <button id="btnCloseCelebrate" type="button" class="btn btn-primary">እሺ / ተቀበል</button>
-    </div>
-  </div>
-
-  <!-- ADMIN LOGIN MODAL -->
   <div id="adminModal" class="modal-backdrop" aria-hidden="true" hidden>
     <div class="modal-card">
       <div class="card-head">
@@ -297,10 +224,5 @@
   </div>
 
   <script type="module" src="app.js"></script>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
-    }
-  </script>
 </body>
 </html>
