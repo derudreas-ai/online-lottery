@@ -179,6 +179,35 @@
 
       <div class="card">
         <div class="card-head">
+          <h3>🎟️ አዲስ ዕጣ & ቲኬት ጀነሬተር (Pool Generator)</h3>
+          <div class="row">
+            <button type="button" class="btn btn-gold btn-sm" data-preset="1000">1,000 ብር</button>
+            <button type="button" class="btn btn-silver btn-sm" data-preset="200">200 ብር</button>
+            <button type="button" class="btn btn-bronze btn-sm" data-preset="100">100 ብር</button>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:0;">
+          <div class="stack">
+            <input id="poolCatInput" type="text" placeholder="ምድብ (ለምሳሌ: ልዩ ዕጣ / ፈጣን ዕጣ)" value="ልዩ ዕጣ" />
+            <input id="poolTitleInput" type="text" placeholder="የዕጣ ስም/ኮድ (ለምሳሌ: 200-A)" />
+            <div class="row">
+              <input id="poolPriceInput" type="number" min="1" placeholder="ዋጋ (ብር)" value="200" />
+              <input id="poolTotalInput" type="number" min="1" max="500" placeholder="የቲኬት ብዛት" value="30" />
+            </div>
+          </div>
+          <div class="stack">
+            <div class="row">
+              <input id="poolP1Input" type="number" min="0" placeholder="1ኛ ሽልማት" value="3000" />
+              <input id="poolP2Input" type="number" min="0" placeholder="2ኛ ሽልማት" value="1000" />
+              <input id="poolP3Input" type="number" min="0" placeholder="3ኛ ሽልማት" value="500" />
+            </div>
+            <button id="btnCreatePool" type="button" class="btn btn-primary">⚡ ዕጣ ፍጠር & ቲኬቶችን Generate አድርግ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
           <h3>✅ Admin Verification & Manual Claim</h3>
           <div class="row">
             <input id="adminSearch" type="text" placeholder="ፈልግ: T-004, ስም" />
