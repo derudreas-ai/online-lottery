@@ -2,6 +2,13 @@ import * as fb from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "ds_draw_state_v1";
+const LEGACY_KEYS = [
+  STORAGE_KEY,
+  "ds_draw_state",
+  "ds_draw_v1",
+  "dsDrawState",
+  "DS_DRAW_STATE"
+];
 
 const defaultState = {
   settings: {
@@ -27,21 +34,102 @@ let state = loadLocalState();
 let soundEnabled = true;
 let lastClaimReceipt = "";
 
+function dedupByKey(items, keyFn) {
+  const map = new Map();
+  items.forEach((item, idx) => {
+    if (!item || typeof item !== "object") return;
+    const key = keyFn(item, idx);
+    if (!map.has(key)) map.set(key, item);
+  });
+  return [...map.values()];
+}
+
+function recoverLegacyLocalData() {
+  const merged = {
+    settings: {},
+    pools: [],
+    claims: [],
+    alerts: [],
+    winnersByPool: {},
+    activePoolId: null,
+    countdownEnd: null,
+    isAdmin: false,
+    adminEmail: ""
+  };
+
+  for (const key of LEGACY_KEYS) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || "null");
+      if (!raw || typeof raw !== "object") continue;
+      merged.settings = { ...merged.settings, ...(raw.settings || {}) };
+      merged.winnersByPool = { ...merged.winnersByPool, ...(raw.winnersByPool || {}) };
+      if (Array.isArray(raw.pools)) merged.pools.push(...raw.pools);
+      if (Array.isArray(raw.claims)) merged.claims.push(...raw.claims);
+      if (Array.isArray(raw.alerts)) merged.alerts.push(...raw.alerts);
+      if (raw.activePoolId && !merged.activePoolId) merged.activePoolId = raw.activePoolId;
+      if (raw.countdownEnd && !merged.countdownEnd) merged.countdownEnd = raw.countdownEnd;
+      if (raw.isAdmin) {
+        merged.isAdmin = true;
+        merged.adminEmail = raw.adminEmail || merged.adminEmail;
+      }
+    } catch {
+      // Skip malformed legacy entries without throwing
+    }
+  }
+
+  merged.pools = dedupByKey(merged.pools, (p, idx) => p.id || `pool-${idx}`);
+  merged.claims = dedupByKey(
+    merged.claims,
+    (c, idx) => `${c.poolId || "default"}::${c.ticket || idx}`
+  );
+  merged.alerts = dedupByKey(merged.alerts, (a, idx) => a.id || `alert-${idx}`);
+  return merged;
+}
+
 function loadLocalState() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    return {
+    const recovered = recoverLegacyLocalData();
+    const next = {
       ...defaultState,
-      ...(raw || {}),
-      settings: { ...defaultState.settings, ...(raw?.settings || {}) }
+      ...recovered,
+      settings: { ...defaultState.settings, ...recovered.settings },
+      selectedTickets: []
     };
+    if (!next.activePoolId && next.pools.length) {
+      next.activePoolId = next.pools[0].id;
+    }
+    return next;
   } catch {
     return structuredClone(defaultState);
   }
 }
 
 function saveLocalState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const existing = recoverLegacyLocalData();
+  const safeState = {
+    ...state,
+    pools: dedupByKey(
+      [...existing.pools, ...state.pools],
+      (p, idx) => p.id || `pool-${idx}`
+    ),
+    claims: dedupByKey(
+      [...existing.claims, ...state.claims],
+      (c, idx) => `${c.poolId || "default"}::${c.ticket || idx}`
+    ),
+    alerts: dedupByKey(
+      [...existing.alerts, ...state.alerts],
+      (a, idx) => a.id || `alert-${idx}`
+    ),
+    winnersByPool: { ...existing.winnersByPool, ...state.winnersByPool }
+  };
+  state = {
+    ...state,
+    pools: safeState.pools,
+    claims: safeState.claims,
+    alerts: safeState.alerts,
+    winnersByPool: safeState.winnersByPool
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(safeState));
 }
 
 function toast(msg, type = "info") {
@@ -350,12 +438,10 @@ function speakAlert(text, lang = "am") {
   window.speechSynthesis.speak(utter);
 }
 
-// Tabs
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => switchPane(tab.dataset.pane));
 });
 
-// Copy buttons
 document.querySelectorAll("[data-copy]").forEach((btn) => {
   btn.addEventListener("click", async () => {
     const val = $(btn.dataset.copy)?.textContent || "";
@@ -365,7 +451,6 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
   });
 });
 
-// Participant claim / hold (auto-hides #btnQuickClaim on success)
 $("btnQuickClaim").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -382,8 +467,12 @@ $("btnQuickClaim").addEventListener("click", (e) => {
       const ref = $("pRef").value.trim();
       const status = ref ? "pending" : "held";
       const tickets = [...state.selectedTickets];
+      const existingTickets = new Set(
+        state.claims.filter((c) => c.poolId === pool.id).map((c) => c.ticket)
+      );
 
       for (const ticket of tickets) {
+        if (existingTickets.has(ticket)) continue;
         state.claims.push({
           id: `${pool.id}-${ticket}-${Date.now()}`,
           poolId: pool.id,
@@ -424,7 +513,6 @@ $("btnSearchMyTickets").addEventListener("click", () => {
     : `<div class="muted">ምንም ቲኬት አልተገኘም</div>`;
 });
 
-// Admin save settings
 $("btnSaveSettings").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -446,7 +534,6 @@ $("btnSaveSettings").addEventListener("click", (e) => {
   });
 });
 
-// Admin save pool
 $("btnSavePool").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -494,7 +581,6 @@ $("btnStart5Min").addEventListener("click", () => {
   toast("5 ደቂቃ ቆጠራ ተጀምሯል", "info");
 });
 
-// Publish winners
 $("btnPublishWinners").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -520,7 +606,6 @@ $("btnPublishWinners").addEventListener("click", (e) => {
   });
 });
 
-// Alerts
 function sendAlert(isScarcity, btn) {
   runSaveAction({
     btn,
@@ -551,7 +636,6 @@ function sendAlert(isScarcity, btn) {
 $("btnSendScarcityAlert").addEventListener("click", (e) => sendAlert(true, e.currentTarget));
 $("btnSendCustomAlert").addEventListener("click", (e) => sendAlert(false, e.currentTarget));
 
-// Modals open/close
 $("btnOpenAdminLogin").addEventListener("click", () => setModalOpen("adminModal", true));
 $("btnCloseModal").addEventListener("click", () => setModalOpen("adminModal", false));
 $("btnNotif").addEventListener("click", () => setModalOpen("alertModal", true));
@@ -631,7 +715,6 @@ $("adminSearch").addEventListener("input", () => {
   renderAdminVerify(pool?.id);
 });
 
-// Countdown ticker
 setInterval(() => {
   if (!state.countdownEnd) return;
   const rem = Math.max(0, Math.floor((state.countdownEnd - Date.now()) / 1000));
