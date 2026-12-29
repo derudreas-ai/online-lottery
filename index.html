@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; img-src 'self' data: https:; frame-ancestors 'none';" />
   <title>DS Draw — Multi-Pool Lottery</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -12,7 +13,12 @@
       <div class="logo-badge">DS</div>
       <div>
         <div class="brand-title">DS Draw</div>
-        <div class="brand-sub">Multi-Pool · Live Sync · Masked Pay · Vertical Telegram Post</div>
+        <div class="brand-badges" aria-label="Features">
+          <span class="fx-pill">⚡ Multi-Pool</span>
+          <span class="fx-pill fx-live">🔄 Live Sync</span>
+          <span class="fx-pill fx-shield">🛡️ Masked Pay</span>
+          <span class="fx-pill fx-tg">✈️ TG Deep-Link</span>
+        </div>
       </div>
     </div>
 
@@ -33,9 +39,9 @@
 
   <nav class="live-strip" aria-label="ቀጥታ ሊንኮች">
     <span class="muted">ቀጥታ ላይቭ:</span>
-    <a id="linkTg" class="chip-link disabled" target="_blank" rel="noopener">✈️ Telegram</a>
-    <a id="linkTt" class="chip-link disabled" target="_blank" rel="noopener">🎵 TikTok</a>
-    <a id="linkYt" class="chip-link disabled" target="_blank" rel="noopener">▶️ YouTube</a>
+    <a id="linkTg" class="chip-link disabled" target="_blank" rel="noopener noreferrer">✈️ Telegram</a>
+    <a id="linkTt" class="chip-link disabled" target="_blank" rel="noopener noreferrer">🎵 TikTok</a>
+    <a id="linkYt" class="chip-link disabled" target="_blank" rel="noopener noreferrer">▶️ YouTube</a>
   </nav>
 
   <main class="container">
@@ -104,35 +110,35 @@
             </div>
           </div>
 
-          <form id="claimForm" class="form-stack" onsubmit="return false;">
+          <form id="claimForm" class="form-stack">
             <h3>⚡ ቲኬት ቁረጥ (Ref አማራጭ ነው)</h3>
-            <input id="pName" type="text" placeholder="ሙሉ ስም (ለምሳሌ፡ ሄደን ተስፋዬ)" required />
+            <input id="pName" type="text" maxlength="80" placeholder="ሙሉ ስም (ለምሳሌ፡ ሄደን ተስፋዬ)" required />
             <div class="row-2">
-              <input id="pPhone" type="tel" placeholder="ስልክ (09...)" required />
+              <input id="pPhone" type="tel" maxlength="25" placeholder="ስልክ (09...)" required />
               <select id="pMethod">
                 <option value="Telebirr">Telebirr</option>
                 <option value="eBirr">eBirr</option>
                 <option value="CBE">CBE</option>
               </select>
             </div>
-            <input id="pRef" type="text" placeholder="Transaction Ref (አማራጭ)" />
+            <input id="pRef" type="text" maxlength="80" placeholder="Transaction Ref (አማራጭ)" />
             <button id="btnQuickClaim" type="button" class="btn btn-primary">ቲኬት አስመዝግብ</button>
           </form>
 
           <div class="search-box">
             <h3>🔎 የራስዎን ቲኬት ይፈልጉ</h3>
             <div class="row-2">
-              <input id="myPhoneSearch" type="tel" placeholder="ስልክ ቁጥር ያስገቡ" />
+              <input id="myPhoneSearch" type="tel" maxlength="25" placeholder="ስልክ ቁጥር ያስገቡ" />
               <button id="btnSearchMyTickets" type="button" class="btn btn-light">ፈልግ</button>
             </div>
             <div id="myTicketsResult" class="muted"></div>
           </div>
 
-          <div class="tg-box">
-            <h3>📣 Telegram Vertical Post Preview</h3>
+          <div id="adminOnlyTgBox" class="tg-box" style="display:none;">
+            <h3>📣 Telegram Vertical Post Preview (Admin Only)</h3>
             <div id="telegramPostPreview" class="tg-preview"></div>
             <div class="row-2">
-              <input id="alertAmInput" type="text" placeholder="የአማርኛ ማሳሰቢያ (አማራጭ)" />
+              <input id="alertAmInput" type="text" maxlength="160" placeholder="የአማርኛ ማሳሰቢያ (አማራጭ)" />
               <button id="btnCopyTelegramPost" type="button" class="btn btn-teal">Copy Post</button>
             </div>
           </div>
@@ -182,12 +188,12 @@
         <div class="card">
           <h3>⚙️ የክፍያ እና የሊንክ ቅንብር</h3>
           <div class="form-stack">
-            <input id="cfgTelebirr" type="text" placeholder="Telebirr" />
-            <input id="cfgEbirr" type="text" placeholder="eBirr" />
-            <input id="cfgCbe" type="text" placeholder="CBE" />
-            <input id="cfgTg" type="url" placeholder="Telegram link" />
-            <input id="cfgTt" type="url" placeholder="TikTok link" />
-            <input id="cfgYt" type="url" placeholder="YouTube link" />
+            <input id="cfgTelebirr" type="text" maxlength="40" placeholder="Telebirr" />
+            <input id="cfgEbirr" type="text" maxlength="40" placeholder="eBirr" />
+            <input id="cfgCbe" type="text" maxlength="40" placeholder="CBE" />
+            <input id="cfgTg" type="url" maxlength="200" placeholder="Telegram link" />
+            <input id="cfgTt" type="url" maxlength="200" placeholder="TikTok link" />
+            <input id="cfgYt" type="url" maxlength="200" placeholder="YouTube link" />
             <div class="row-2">
               <button id="btnSaveSettings" type="button" class="btn btn-primary">አስቀምጥ</button>
               <button id="btnSendScarcityAlert" type="button" class="btn btn-teal">Alert ላክ</button>
