@@ -1,4 +1,4 @@
-const CACHE_NAME = "ds-draw-cache-v8";
+const CACHE_NAME = "ds-draw-cache-v9";
 
 const CORE_ASSETS = [
   "./",
@@ -33,14 +33,15 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
   const url = new URL(event.request.url);
-  // Let Firebase and external CDN requests go straight to the network
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
         return response;
       })
       .catch(() => caches.match(event.request))
