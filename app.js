@@ -5,6 +5,8 @@ const STORAGE_KEY = "ds_draw_state_v1";
 const THEME_KEY = "ds_draw_theme_v1";
 const SOLD_OUT_COUNTDOWN_MS = 5 * 60 * 1000;
 
+const CATEGORIES = ["ሁሉም", "ብር", "ስልክ", "ላፕቶፕ", "ወርቅ", "ልዩ ዕጣ", "ሌላ"];
+
 const POOL_10000 = {
   id: "pool-10000",
   category: "ልዩ ዕጣ",
@@ -14,6 +16,13 @@ const POOL_10000 = {
   p1: 10000,
   p2: 2000,
   p3: 1000
+};
+
+const POOL_PRESETS = {
+  cash5k: { category: "ብር", title: "5000 Mini", price: 200, total: 30, p1: 5000, p2: 1000, p3: 500 },
+  phone: { category: "ስልክ", title: "Smartphone", price: 500, total: 25, p1: 15000, p2: 3000, p3: 1000 },
+  laptop: { category: "ላፕቶፕ", title: "Laptop Pro", price: 1000, total: 35, p1: 35000, p2: 5000, p3: 2000 },
+  gold: { category: "ወርቅ", title: "Gold Gram", price: 750, total: 20, p1: 25000, p2: 4000, p3: 1500 }
 };
 
 const SEED_CLAIMS = [
@@ -56,6 +65,16 @@ function isValidPool(p) {
   return Boolean(p && (p.title || p.category || Number.isFinite(Number(p.price))));
 }
 
+function slugifyPoolId(category = "", title = "") {
+  const base = `${category}-${title}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24);
+  const stamp = Date.now().toString(36).slice(-4);
+  return `pool-${base || "custom"}-${stamp}`;
+}
+
 const defaultState = {
   settings: {
     telebirr: "0938666679",
@@ -69,6 +88,7 @@ const defaultState = {
     yt: ""
   },
   pools: [POOL_10000],
+  activeCategory: "ሁሉም",
   activePoolId: POOL_10000.id,
   selectedTickets: [],
   claims: SEED_CLAIMS,
@@ -123,6 +143,7 @@ function loadState() {
     return {
       ...cloneObj(defaultState),
       ...raw,
+      activeCategory: CATEGORIES.includes(raw.activeCategory) ? raw.activeCategory : "ሁሉም",
       settings: { ...defaultState.settings, ...(raw.settings || {}) },
       pools,
       claims: [...claimsMap.values()],
@@ -198,8 +219,21 @@ function switchTab(paneId) {
   panes.forEach((p) => p.classList.toggle("active", p === target));
 }
 
+function getFilteredPools() {
+  const valid = state.pools.filter(isValidPool);
+  if (!state.activeCategory || state.activeCategory === "ሁሉም") return valid;
+  const matched = valid.filter((p) => (p.category || "ልዩ ዕጣ") === state.activeCategory);
+  return matched.length ? matched : valid;
+}
+
 function getActivePool() {
-  return state.pools.find((p) => p.id === state.activePoolId && isValidPool(p)) || state.pools.find(isValidPool) || POOL_10000;
+  const filtered = getFilteredPools();
+  return (
+    filtered.find((p) => p.id === state.activePoolId) ||
+    state.pools.find((p) => p.id === state.activePoolId && isValidPool(p)) ||
+    filtered[0] ||
+    POOL_10000
+  );
 }
 
 function getPoolClaims(pool) {
@@ -284,7 +318,7 @@ function buildVerticalTelegramPost(pool, customAlert = "") {
       : `🟢 ቀሪ ቁጥሮች (${open.length}) — ቁጥሩን ነክተው ይቁረጡ:`;
 
   return [
-    `🎰 ዕጣ ${pool.title} — ዋጋ ${pool.price} ብር`,
+    `🎰 ${pool.category || "ዕጣ"} ${pool.title} — ዋጋ ${pool.price} ብር`,
     `🥇 1ኛ: ${pool.p1} · 🥈 2ኛ: ${pool.p2} · 🥉 3ኛ: ${pool.p3}`,
     customAlert ? `📣 ${customAlert}` : heading,
     ...open.map((t) => `• [${shortDigits(t)}](${buildTicketDeepLink(pool, t)})`),
@@ -299,8 +333,10 @@ function applyDeepLinkSelection(force = false) {
   const ticketParam = params.get("ticket");
   if (!poolParam && !ticketParam) return;
 
-  if (poolParam && state.pools.some((p) => p.id === poolParam && isValidPool(p))) {
-    state.activePoolId = poolParam;
+  const matchedPool = state.pools.find((p) => p.id === poolParam && isValidPool(p));
+  if (matchedPool) {
+    state.activePoolId = matchedPool.id;
+    state.activeCategory = "ሁሉም";
   }
 
   switchTab("pane-tickets");
@@ -336,7 +372,7 @@ function renderTelegramPreview() {
       ? `<div class="tg-link">🔥 የመጨረሻ 1 ቁጥር ብቻ ቀርቷል!</div>`
       : "";
   preview.innerHTML = [
-    `<strong>🎰 ዕጣ ${escapeHtml(pool.title)} — ቀሪ ${open.length} ቁጥሮች</strong>`,
+    `<strong>🎰 ${escapeHtml(pool.category || "ዕጣ")} ${escapeHtml(pool.title)} — ቀሪ ${open.length} ቁጥሮች</strong>`,
     statusLine,
     alertTxt ? `<div>📣 ${escapeHtml(alertTxt)}</div>` : "",
     ...open.map((t) => {
@@ -446,8 +482,56 @@ function openWinnerModal(tier, prize, winner) {
   $("btnConfirmWinnerClose")?.addEventListener("click", () => { modal.hidden = true; }, { once: true });
 }
 
+function renderAdminPoolsList() {
+  const host = $("adminPoolsList");
+  if (!host || !state.isAdmin) return;
+  host.innerHTML = state.pools
+    .filter(isValidPool)
+    .map((p) => {
+      const canDelete = p.id !== POOL_10000.id;
+      return `
+        <div class="pay-row">
+          <div>
+            <strong>${escapeHtml(p.category || "ዕጣ")} · ${escapeHtml(p.title || p.id)}</strong>
+            <div class="muted">${Number(p.price || 0)} ብር · ${Number(p.total || 15)} ቲኬቶች</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-light btn-sm" data-open-pool="${escapeHtml(p.id)}">ክፈት</button>
+            ${canDelete ? `<button type="button" class="btn btn-danger btn-sm" data-del-pool="${escapeHtml(p.id)}">ሰርዝ</button>` : ""}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  host.querySelectorAll("[data-open-pool]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.activePoolId = btn.dataset.openPool;
+      state.activeCategory = "ሁሉም";
+      state.selectedTickets = [];
+      switchTab("pane-tickets");
+      renderAll();
+    });
+  });
+
+  host.querySelectorAll("[data-del-pool]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.dataset.delPool;
+      if (pid === POOL_10000.id) return;
+      state.pools = state.pools.filter((p) => p.id !== pid);
+      if (state.activePoolId === pid) state.activePoolId = POOL_10000.id;
+      saveLocal();
+      if (fb.deletePoolLive) await fb.deletePoolLive(pid).catch(() => {});
+      renderAll();
+      toast("ዕጣ ተሰርዟል");
+    });
+  });
+}
+
 function renderAll() {
   const pool = getActivePool();
+  state.activePoolId = pool.id;
+
   if ($("payTelebirrMask")) {
     $("payTelebirrMask").textContent = state.settings.telebirrMask || maskSecret(state.settings.telebirr);
   }
@@ -479,9 +563,24 @@ function renderAll() {
     }
   });
 
+  if ($("categoryFilterChips")) {
+    $("categoryFilterChips").innerHTML = CATEGORIES.map(
+      (cat) => `<button type="button" class="chip ${state.activeCategory === cat ? "active" : ""}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`
+    ).join("");
+    $("categoryFilterChips").querySelectorAll("[data-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.activeCategory = btn.dataset.cat;
+        state.selectedTickets = [];
+        userPickedTickets = false;
+        saveLocal();
+        renderAll();
+      });
+    });
+  }
+
   if ($("poolChips")) {
-    const validPools = state.pools.filter(isValidPool);
-    $("poolChips").innerHTML = validPools
+    const poolsToShow = getFilteredPools();
+    $("poolChips").innerHTML = poolsToShow
       .map((p) => {
         const cat = escapeHtml(p.category || "ዕጣ");
         const title = escapeHtml(p.title || p.id);
@@ -514,7 +613,7 @@ function renderAll() {
   }
 
   if ($("poolTitleView")) $("poolTitleView").textContent = `${pool.category || "ዕጣ"} — ${pool.title || pool.id}`;
-  if ($("livePoolLabel")) $("livePoolLabel").textContent = pool.title || pool.id;
+  if ($("livePoolLabel")) $("livePoolLabel").textContent = `${pool.category || "ዕጣ"} ${pool.title || pool.id}`;
   if ($("stPrice")) $("stPrice").textContent = String(pool.price ?? 0);
   if ($("stTotal")) $("stTotal").textContent = String(totalTickets);
   if ($("stPending")) $("stPending").textContent = `${poolClaims.length} / ${remaining}`;
@@ -584,12 +683,65 @@ function renderAll() {
   if ($("btnAdminLogout")) $("btnAdminLogout").style.display = state.isAdmin ? "" : "none";
   if ($("adminSessionLabel")) $("adminSessionLabel").textContent = state.isAdmin ? state.adminEmail : "";
 
+  renderAdminPoolsList();
   syncCountdownBadge();
   renderTelegramPreview();
   renderWinnersBoard(pool);
   renderHopperBalls(pool, "", false);
   if (lastClaimReceipt) setClaimButtonHidden(true, lastClaimReceipt);
 }
+
+document.querySelectorAll("[data-pool-preset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const preset = POOL_PRESETS[btn.dataset.poolPreset];
+    if (!preset) return;
+    if ($("poolCategoryInput")) $("poolCategoryInput").value = preset.category;
+    if ($("poolTitleInput")) $("poolTitleInput").value = preset.title;
+    if ($("poolPriceInput")) $("poolPriceInput").value = String(preset.price);
+    if ($("poolTotalInput")) $("poolTotalInput").value = String(preset.total);
+    if ($("poolP1Input")) $("poolP1Input").value = String(preset.p1);
+    if ($("poolP2Input")) $("poolP2Input").value = String(preset.p2);
+    if ($("poolP3Input")) $("poolP3Input").value = String(preset.p3);
+  });
+});
+
+$("poolGeneratorForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!state.isAdmin) return toast("ዕጣ መፍጠር የአድሚኑ ብቻ ስልጣን ነው");
+
+  const category = $("poolCategoryInput")?.value || "ሌላ";
+  const title = $("poolTitleInput")?.value.trim() || "";
+  const price = Math.max(1, Number($("poolPriceInput")?.value || 0));
+  const total = Math.min(500, Math.max(5, Number($("poolTotalInput")?.value || 15)));
+  const p1 = Math.max(0, Number($("poolP1Input")?.value || price * 10));
+  const p2 = Math.max(0, Number($("poolP2Input")?.value || Math.round(price * 2)));
+  const p3 = Math.max(0, Number($("poolP3Input")?.value || price));
+
+  if (!title) return toast("የዕጣ ርዕስ ያስገቡ");
+
+  const newPool = {
+    id: slugifyPoolId(category, title),
+    category,
+    title,
+    price,
+    total,
+    p1,
+    p2,
+    p3
+  };
+
+  state.pools.push(newPool);
+  state.activePoolId = newPool.id;
+  state.activeCategory = "ሁሉም";
+  state.selectedTickets = [];
+  saveLocal();
+
+  if (fb.savePoolLive) await fb.savePoolLive(newPool).catch(() => {});
+  $("poolGeneratorForm").reset();
+  switchTab("pane-tickets");
+  renderAll();
+  toast(`${category} · ${title} (${total} ቲኬቶች) ተፈጥሯል`);
+});
 
 document.addEventListener("click", (e) => {
   const tab = e.target.closest(".tab");
