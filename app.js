@@ -33,6 +33,10 @@ function cloneObj(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+function isValidPool(p) {
+  return Boolean(p && (p.title || p.category || Number.isFinite(Number(p.price))));
+}
+
 const defaultState = {
   settings: { telebirr: "0938666679", ebirr: "0938666679", cbe: "1000645425287", tg: "", tt: "", yt: "" },
   pools: [POOL_10000],
@@ -79,15 +83,19 @@ function loadState() {
       const code = normCode(c.ticket);
       claimsMap.set(`${c.poolId || "pool-10000"}::${code}`, { ...c, ticket: code });
     });
-    const pools = (raw.pools?.length ? raw.pools : [POOL_10000]).map((p) =>
+    const cleanSavedPools = (raw.pools || []).filter(isValidPool);
+    const pools = (cleanSavedPools.length ? cleanSavedPools : [POOL_10000]).map((p) =>
       p.id === POOL_10000.id ? { ...POOL_10000, ...p, total: Math.max(15, Number(p.total) || 15) } : p
     );
+    const countdownEnd =
+      Number(raw.countdownEnd) > Date.now() ? Number(raw.countdownEnd) : Date.now() + 5 * 60 * 1000;
     return {
       ...cloneObj(defaultState),
       ...raw,
       settings: { ...defaultState.settings, ...(raw.settings || {}) },
       pools,
       claims: [...claimsMap.values()],
+      countdownEnd,
       selectedTickets: []
     };
   } catch {
@@ -142,7 +150,7 @@ function switchTab(paneId) {
 }
 
 function getActivePool() {
-  return state.pools.find((p) => p.id === state.activePoolId) || state.pools[0] || POOL_10000;
+  return state.pools.find((p) => p.id === state.activePoolId && isValidPool(p)) || state.pools.find(isValidPool) || POOL_10000;
 }
 
 function getRemainingTickets(pool) {
@@ -193,7 +201,7 @@ function applyDeepLinkSelection(force = false) {
   const ticketParam = params.get("ticket");
   if (!poolParam && !ticketParam) return;
 
-  if (poolParam && state.pools.some((p) => p.id === poolParam)) {
+  if (poolParam && state.pools.some((p) => p.id === poolParam && isValidPool(p))) {
     state.activePoolId = poolParam;
   }
 
@@ -358,8 +366,14 @@ function renderAll() {
   });
 
   if ($("poolChips")) {
-    $("poolChips").innerHTML = state.pools
-      .map((p) => `<button type="button" class="chip ${p.id === pool.id ? "active" : ""}" data-pid="${p.id}">${p.category} · ${p.title} (${p.price} ብር)</button>`)
+    const validPools = state.pools.filter(isValidPool);
+    $("poolChips").innerHTML = validPools
+      .map((p) => {
+        const cat = p.category || "ዕጣ";
+        const title = p.title || p.id;
+        const price = Number.isFinite(Number(p.price)) ? ` (${p.price} ብር)` : "";
+        return `<button type="button" class="chip ${p.id === pool.id ? "active" : ""}" data-pid="${p.id}">${cat} · ${title}${price}</button>`;
+      })
       .join("");
     $("poolChips").querySelectorAll("[data-pid]").forEach((b) => {
       b.addEventListener("click", () => {
@@ -378,9 +392,9 @@ function renderAll() {
   const totalTickets = Math.max(1, Number(pool.total) || 15);
   const remaining = Math.max(0, totalTickets - poolClaims.length);
 
-  if ($("poolTitleView")) $("poolTitleView").textContent = `${pool.category} — ${pool.title}`;
-  if ($("livePoolLabel")) $("livePoolLabel").textContent = pool.title;
-  if ($("stPrice")) $("stPrice").textContent = String(pool.price);
+  if ($("poolTitleView")) $("poolTitleView").textContent = `${pool.category || "ዕጣ"} — ${pool.title || pool.id}`;
+  if ($("livePoolLabel")) $("livePoolLabel").textContent = pool.title || pool.id;
+  if ($("stPrice")) $("stPrice").textContent = String(pool.price ?? 0);
   if ($("stTotal")) $("stTotal").textContent = String(totalTickets);
   if ($("stPending")) $("stPending").textContent = `${poolClaims.length} / ${remaining}`;
   if ($("stVerified")) $("stVerified").textContent = String(poolClaims.filter((c) => c.status === "verified").length);
@@ -698,7 +712,8 @@ if (fb.hasValidConfig && fb.subscribeLive) {
   fb.subscribeLive(
     (remote) => {
       if (remote.pools?.length) {
-        const merged = remote.pools.map((p) =>
+        const cleanRemote = remote.pools.filter(isValidPool);
+        const merged = cleanRemote.map((p) =>
           p.id === POOL_10000.id ? { ...POOL_10000, ...p, total: Math.max(15, Number(p.total) || 15) } : p
         );
         if (!merged.some((p) => p.id === POOL_10000.id)) merged.unshift(POOL_10000);
