@@ -21,6 +21,11 @@ const SEED_CLAIMS = [
   { id: "pool-10000_T-013", poolId: "pool-10000", ticket: "T-013", name: "ዮርዳኖስ አበጀ", phone: "", method: "Telebirr", status: "pending" }
 ];
 
+const HOPPER_COLORS = [
+  "#d97706", "#2563eb", "#0f766e", "#db2777",
+  "#7c3aed", "#ea580c", "#16a34a", "#0284c7"
+];
+
 const defaultState = {
   settings: { telebirr: "0938666679", ebirr: "0938666679", cbe: "1000645425287", tg: "", tt: "", yt: "" },
   pools: [POOL_10000],
@@ -173,6 +178,22 @@ function fairPick(list) {
   return list[arr[0] % list.length];
 }
 
+function renderHopperBalls(candidates, activeCode = "") {
+  const host = $("hopperBalls");
+  if (!host) return;
+  const pool = candidates.slice(0, 14);
+  host.innerHTML = pool
+    .map((item, idx) => {
+      const code = typeof item === "string" ? item : item.ticket;
+      const color = HOPPER_COLORS[idx % HOPPER_COLORS.length];
+      const left = 6 + ((idx * 17) % 82);
+      const top = 12 + ((idx * 29) % 68);
+      const pop = code === activeCode ? "scale(1.22)" : "scale(1)";
+      return `<span class="hopper-ball" style="left:${left}%;top:${top}%;background:${color};transform:${pop};">${code}</span>`;
+    })
+    .join("");
+}
+
 function renderWinnersBoard(pool) {
   const w = state.winnersByPool?.[pool.id] || {};
   const fmt = (item) => (item ? `${item.ticket} · ${privacyName(item.name)}` : "-");
@@ -312,6 +333,7 @@ function renderAll() {
 
   renderTelegramPreview();
   renderWinnersBoard(pool);
+  renderHopperBalls(poolClaims.length ? poolClaims : Array.from({ length: 14 }, (_, i) => `T-${String(i + 1).padStart(3, "0")}`));
   if (lastClaimReceipt) setClaimButtonHidden(true, lastClaimReceipt);
 }
 
@@ -362,38 +384,60 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   if (isDrawing) return;
   const pool = getActivePool();
   const poolClaims = state.claims.filter((c) => c.poolId === pool.id);
-  if (!poolClaims.length) return toast("ለዚህ ዕጣ የተቆረጠ ቲኬት የለም");
+  const fallbackPool = Array.from({ length: Math.min(100, Number(pool.total) || 15) }, (_, i) => ({
+    ticket: `T-${String(i + 1).padStart(3, "0")}`,
+    name: "ተሳታፊ"
+  }));
+  const sourceClaims = poolClaims.length ? poolClaims : fallbackPool;
 
   const tier = Number($("drawTierSelect")?.value || 1);
-  const seconds = Math.min(30, Math.max(5, Number($("drawDurationSelect")?.value || 15)));
+  const seconds = 10;
   const prizeMap = { 1: pool.p1 || 10000, 2: pool.p2 || 2000, 3: pool.p3 || 1000 };
 
   const currentWinners = state.winnersByPool?.[pool.id] || {};
-  const alreadyWon = new Set([currentWinners.tier1?.ticket, currentWinners.tier2?.ticket, currentWinners.tier3?.ticket].filter(Boolean));
-  const eligible = poolClaims.filter((c) => !alreadyWon.has(c.ticket));
-  const candidates = eligible.length ? eligible : poolClaims;
+  const alreadyWon = new Set(
+    [currentWinners.tier1?.ticket, currentWinners.tier2?.ticket, currentWinners.tier3?.ticket].filter(Boolean)
+  );
+  const eligible = sourceClaims.filter((c) => !alreadyWon.has(c.ticket));
+  const candidates = eligible.length ? eligible : sourceClaims;
   const chosen = fairPick(candidates);
 
   isDrawing = true;
   const display = $("drumTicketDisplay");
   const status = $("liveDrawStatus");
   const sub = $("drumSubtitle");
-  if (status) status.textContent = `● Spinning (${seconds}s)`;
+  if (status) status.textContent = "● 10s Hopper Spinning";
   display?.classList.remove("won");
   display?.classList.add("spinning");
 
   const start = Date.now();
   await new Promise((resolve) => {
-    const iv = setInterval(() => {
+    const tick = () => {
       const elapsed = (Date.now() - start) / 1000;
       const sample = fairPick(candidates);
-      if (display) display.textContent = sample.ticket;
-      if (sub) sub.textContent = `እየተሽከረከረ ነው... ${Math.max(0, Math.ceil(seconds - elapsed))}s`;
-      if (elapsed >= seconds) { clearInterval(iv); resolve(); }
-    }, 110);
+      if (display) {
+        display.textContent = sample.ticket;
+        display.style.background = `linear-gradient(135deg, ${fairPick(HOPPER_COLORS)}, #0f172a)`;
+      }
+      renderHopperBalls(candidates, sample.ticket);
+      if (sub) {
+        const phase = elapsed < 6 ? "ፈጣን መብላላት" : elapsed < 9 ? "ፍጥነት እየቀነሰ ነው" : "ውጤት እየተወሰነ ነው";
+        sub.textContent = `${phase}... ${Math.max(0, Math.ceil(seconds - elapsed))}s`;
+      }
+      if (elapsed >= seconds) return resolve();
+      const delay = elapsed < 6 ? 90 : elapsed < 9 ? 180 : 320;
+      setTimeout(tick, delay);
+    };
+    tick();
   });
 
-  if (display) { display.classList.remove("spinning"); display.classList.add("won"); display.textContent = chosen.ticket; }
+  if (display) {
+    display.style.background = "";
+    display.classList.remove("spinning");
+    display.classList.add("won");
+    display.textContent = chosen.ticket;
+  }
+  renderHopperBalls(candidates, chosen.ticket);
   if (sub) sub.textContent = `አሸናፊ ተረጋግጧል: ${chosen.ticket}`;
   if (status) status.textContent = "● Winner Selected";
 
@@ -401,7 +445,9 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   saveLocal();
   renderWinnersBoard(pool);
 
-  if (state.isAdmin && fb.saveWinnerLive) await fb.saveWinnerLive(pool.id, tier, chosen).catch(() => {});
+  if (state.isAdmin && fb.saveWinnerLive) {
+    await fb.saveWinnerLive(pool.id, tier, chosen).catch(() => {});
+  }
   if (soundEnabled && "speechSynthesis" in window) {
     const u = new SpeechSynthesisUtterance(`እንኳን ደስ አለዎት! ${tier}ኛ ሽልማት አሸናፊ ${chosen.ticket}`);
     u.lang = "am-ET";
