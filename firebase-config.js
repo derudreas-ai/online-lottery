@@ -17,14 +17,7 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-export const firebaseConfig = {const firebaseConfig = {
-  apiKey: "AIzaSyDGqOkTYVCl4PDvn0nhuXaZmT9b-Pauqhc",
-  authDomain: "digaf-credit-hub-c6f6c.firebaseapp.com",
-  projectId: "digaf-credit-hub-c6f6c",
-  storageBucket: "digaf-credit-hub-c6f6c.firebasestorage.app",
-  messagingSenderId: "590084446784",
-  appId: "1:590084446784:web:2139488329a9fbef27dda5"
-};
+export const firebaseConfig = {
   apiKey: "REPLACE_WITH_YOUR_API_KEY",
   authDomain: "digaf-credit-hub-c6f6c.firebaseapp.com",
   projectId: "digaf-credit-hub-c6f6c",
