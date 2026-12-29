@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://*.firebasestorage.app; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src 'self' data: https:;" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://www.gstatic.com https://*.firebaseio.com https://*.googleapis.com https://*.firebasestorage.app; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.gstatic.com https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src 'self' data: https:;" />
   <title>DS Draw — Multi-Pool Lottery</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -48,13 +48,14 @@
     </div>
 
     <section id="pane-tickets" class="pane active">
+      <div id="categoryFilterChips" class="chips-row"></div>
       <div id="poolChips" class="chips-row"></div>
 
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
             <h2 id="poolTitleView">ልዩ ዕጣ — 10000</h2>
-            <span id="countdownBadge" class="badge-time">05:00</span>
+            <span id="countdownBadge" class="badge-time">Sold-out 05:00</span>
           </div>
 
           <div class="stats-row">
@@ -181,6 +182,48 @@
     <section id="pane-admin" class="pane">
       <div class="grid-2">
         <div class="card">
+          <h3>➕ አዲስ ዕጣ &amp; ቲኬቶች Generate አድርግ</h3>
+          <div class="chips-row" style="margin-top:10px;">
+            <button type="button" class="chip" data-pool-preset="cash5k">💵 ብር 5,000 (200 ብር)</button>
+            <button type="button" class="chip" data-pool-preset="phone">📱 ስልክ ዕጣ</button>
+            <button type="button" class="chip" data-pool-preset="laptop">💻 ላፕቶፕ ዕጣ</button>
+            <button type="button" class="chip" data-pool-preset="gold">👑 ወርቅ ዕጣ</button>
+          </div>
+
+          <form id="poolGeneratorForm" class="form-stack">
+            <div class="row-2">
+              <select id="poolCategoryInput" aria-label="የዕጣ ምድብ">
+                <option value="ብር">💵 ብር</option>
+                <option value="ስልክ">📱 ስልክ</option>
+                <option value="ላፕቶፕ">💻 ላፕቶፕ</option>
+                <option value="ወርቅ">👑 ወርቅ</option>
+                <option value="ልዩ ዕጣ">🎰 ልዩ ዕጣ</option>
+                <option value="ሌላ">✨ ሌላ</option>
+              </select>
+              <input id="poolTitleInput" type="text" maxlength="40" placeholder="ርዕስ (ለምሳሌ፡ 5000, iPhone 16)" required />
+            </div>
+
+            <div class="row-2">
+              <input id="poolPriceInput" type="number" min="1" step="1" placeholder="የቲኬት ዋጋ (ለምሳሌ፡ 200)" required />
+              <input id="poolTotalInput" type="number" min="5" max="500" step="1" placeholder="የቲኬት ብዛት (ለምሳሌ፡ 25)" required />
+            </div>
+
+            <div class="row-3">
+              <input id="poolP1Input" type="number" min="0" step="1" placeholder="1ኛ ሽልማት (5000)" />
+              <input id="poolP2Input" type="number" min="0" step="1" placeholder="2ኛ ሽልማት (1000)" />
+              <input id="poolP3Input" type="number" min="0" step="1" placeholder="3ኛ ሽልማት (500)" />
+            </div>
+
+            <button id="btnGeneratePool" type="submit" class="btn btn-primary">🎟️ ዕጣ &amp; ቲኬቶች Generate አድርግ</button>
+          </form>
+
+          <div class="queue-box">
+            <h3>የተፈጠሩ ዕጣዎች</h3>
+            <div id="adminPoolsList" class="form-stack"></div>
+          </div>
+        </div>
+
+        <div class="card">
           <h3>⚙️ የክፍያ እና የሊንክ ቅንብር</h3>
           <div class="form-stack">
             <input id="cfgTelebirr" type="text" maxlength="40" placeholder="Telebirr" />
@@ -195,16 +238,16 @@
             </div>
             <button id="btnExportCsv" type="button" class="btn btn-light">Export CSV</button>
           </div>
-        </div>
 
-        <div class="card">
-          <h3>✅ የቲኬት ማረጋገጫ (Verify)</h3>
-          <table class="table">
-            <thead>
-              <tr><th>ቲኬት</th><th>ስም</th><th>ሁኔታ</th><th>እርምጃ</th></tr>
-            </thead>
-            <tbody id="adminVerifyBody"></tbody>
-          </table>
+          <div class="queue-box">
+            <h3>✅ የቲኬት ማረጋገጫ (Verify)</h3>
+            <table class="table">
+              <thead>
+                <tr><th>ቲኬት</th><th>ስም</th><th>ሁኔታ</th><th>እርምጃ</th></tr>
+              </thead>
+              <tbody id="adminVerifyBody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
