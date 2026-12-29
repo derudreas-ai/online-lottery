@@ -16,15 +16,33 @@ const POOL_10000 = {
 };
 
 const SEED_CLAIMS = [
-  { id: "pool-10000_T-004", poolId: "pool-10000", ticket: "T-004", name: "ሄደን ተስፋዬ", phone: "", method: "Telebirr", status: "pending" },
-  { id: "pool-10000_T-011", poolId: "pool-10000", ticket: "T-011", name: "ቴዎድሮስ ክፍሌ", phone: "", method: "Telebirr", status: "pending" },
-  { id: "pool-10000_T-013", poolId: "pool-10000", ticket: "T-013", name: "ዮርዳኖስ አበጀ", phone: "", method: "Telebirr", status: "pending" }
+  { id: "pool-10000_T-004", poolId: "pool-10000", ticket: "T-004", name: "ሄደን ተ.", phone: "", method: "Telebirr", status: "pending" },
+  { id: "pool-10000_T-011", poolId: "pool-10000", ticket: "T-011", name: "ቴዎድሮስ ክ.", phone: "", method: "Telebirr", status: "pending" },
+  { id: "pool-10000_T-013", poolId: "pool-10000", ticket: "T-013", name: "ዮርዳኖስ አ.", phone: "", method: "Telebirr", status: "pending" }
 ];
 
 const HOPPER_COLORS = [
   "#d97706", "#2563eb", "#0f766e", "#db2777",
   "#7c3aed", "#ea580c", "#16a34a", "#0284c7"
 ];
+
+function escapeHtml(value = "") {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isSafeHttpUrl(url = "") {
+  try {
+    const u = new URL(String(url).trim());
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 function cloneObj(obj) {
   try {
@@ -38,7 +56,17 @@ function isValidPool(p) {
 }
 
 const defaultState = {
-  settings: { telebirr: "0938666679", ebirr: "0938666679", cbe: "1000645425287", tg: "", tt: "", yt: "" },
+  settings: {
+    telebirr: "0938666679",
+    ebirr: "0938666679",
+    cbe: "1000645425287",
+    telebirrMask: "0938••••79",
+    ebirrMask: "0938••••79",
+    cbeMask: "1000••••87",
+    tg: "",
+    tt: "",
+    yt: ""
+  },
   pools: [POOL_10000],
   activePoolId: POOL_10000.id,
   selectedTickets: [],
@@ -113,7 +141,12 @@ let userPickedTickets = false;
 
 function saveLocal() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, selectedTickets: [] }));
+    const safeState = {
+      ...state,
+      selectedTickets: [],
+      claims: state.claims.map(({ phone, ...rest }) => rest)
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(safeState));
   } catch {}
 }
 
@@ -230,7 +263,7 @@ function applyDeepLinkSelection(force = false) {
 function renderTelegramPreview() {
   const pool = getActivePool();
   const preview = $("telegramPostPreview");
-  if (!preview || !pool) return;
+  if (!preview || !pool || !state.isAdmin) return;
   const open = getRemainingTickets(pool);
   const alertTxt = $("alertAmInput")?.value.trim();
   const statusLine =
@@ -238,10 +271,13 @@ function renderTelegramPreview() {
       ? `<div class="tg-link">🔥 የመጨረሻ 1 ቁጥር ብቻ ቀርቷል!</div>`
       : "";
   preview.innerHTML = [
-    `<strong>🎰 ዕጣ ${pool.title} — ቀሪ ${open.length} ቁጥሮች</strong>`,
+    `<strong>🎰 ዕጣ ${escapeHtml(pool.title)} — ቀሪ ${open.length} ቁጥሮች</strong>`,
     statusLine,
-    alertTxt ? `<div>📣 ${alertTxt}</div>` : "",
-    ...open.map((t) => `<div class="tg-link">• <a href="${buildTicketDeepLink(pool, t)}">${shortDigits(t)}</a></div>`)
+    alertTxt ? `<div>📣 ${escapeHtml(alertTxt)}</div>` : "",
+    ...open.map((t) => {
+      const href = escapeHtml(buildTicketDeepLink(pool, t));
+      return `<div class="tg-link">• <a href="${href}">${escapeHtml(shortDigits(t))}</a></div>`;
+    })
   ].filter(Boolean).join("");
 }
 
@@ -305,7 +341,7 @@ function renderHopperBalls(pool, activeCode = "", swirling = false) {
       const top = Math.max(10, Math.min(76, 44 + Math.sin(angle) * radiusY));
       const activeClass = code === activeCode ? "pop-active" : "";
       const dur = swirling ? "0.45s" : "1.6s";
-      return `<span class="hopper-ball ${activeClass}" style="left:${left}%;top:${top}%;background:${color};animation-duration:${dur};">${code}</span>`;
+      return `<span class="hopper-ball ${activeClass}" style="left:${left}%;top:${top}%;background:${color};animation-duration:${dur};">${escapeHtml(code)}</span>`;
     })
     .join("");
 }
@@ -322,8 +358,8 @@ function renderWinnersBoard(pool) {
       .map((t) => {
         const item = w[`tier${t}`];
         if (!item) return "";
-        const proof = item.auditHash ? ` <small class="muted">(#${item.auditHash})</small>` : "";
-        return `<div class="card"><strong>${t}ኛ ሽልማት:</strong> ${item.ticket} — ${privacyName(item.name)}${proof}</div>`;
+        const proof = item.auditHash ? ` <small class="muted">(#${escapeHtml(item.auditHash)})</small>` : "";
+        return `<div class="card"><strong>${t}ኛ ሽልማት:</strong> ${escapeHtml(item.ticket)} — ${escapeHtml(privacyName(item.name))}${proof}</div>`;
       })
       .filter(Boolean);
     $("winnersList").innerHTML = rows.length ? rows.join("") : `<p class="muted">ገና አሸናፊ አልተመዘገበም።</p>`;
@@ -336,9 +372,9 @@ function openWinnerModal(tier, prize, winner) {
   if (!modal || !body) return;
   body.innerHTML = `
     <div class="muted">${tier}ኛ ሽልማት (${Number(prize).toLocaleString()} ብር)</div>
-    <div class="winner-code-big">${winner.ticket}</div>
-    <div style="font-size:1.2rem;font-weight:800;">${privacyName(winner.name)}</div>
-    ${winner.auditHash ? `<small class="muted">Audit ID: #${winner.auditHash} · Pool: ${winner.eligibleCount ?? "-"}</small>` : ""}
+    <div class="winner-code-big">${escapeHtml(winner.ticket)}</div>
+    <div style="font-size:1.2rem;font-weight:800;">${escapeHtml(privacyName(winner.name))}</div>
+    ${winner.auditHash ? `<small class="muted">Audit ID: #${escapeHtml(winner.auditHash)} · Pool: ${escapeHtml(String(winner.eligibleCount ?? "-"))}</small>` : ""}
     <button id="btnConfirmWinnerClose" type="button" class="btn btn-primary">እሺ አረጋግጥ</button>
   `;
   modal.hidden = false;
@@ -347,13 +383,21 @@ function openWinnerModal(tier, prize, winner) {
 
 function renderAll() {
   const pool = getActivePool();
-  if ($("payTelebirrMask")) $("payTelebirrMask").textContent = maskSecret(state.settings.telebirr);
-  if ($("payEbirrMask")) $("payEbirrMask").textContent = maskSecret(state.settings.ebirr);
-  if ($("payCbeMask")) $("payCbeMask").textContent = maskSecret(state.settings.cbe);
+  if ($("payTelebirrMask")) {
+    $("payTelebirrMask").textContent = state.settings.telebirrMask || maskSecret(state.settings.telebirr);
+  }
+  if ($("payEbirrMask")) {
+    $("payEbirrMask").textContent = state.settings.ebirrMask || maskSecret(state.settings.ebirr);
+  }
+  if ($("payCbeMask")) {
+    $("payCbeMask").textContent = state.settings.cbeMask || maskSecret(state.settings.cbe);
+  }
 
-  if ($("cfgTelebirr")) $("cfgTelebirr").value = state.settings.telebirr || "";
-  if ($("cfgEbirr")) $("cfgEbirr").value = state.settings.ebirr || "";
-  if ($("cfgCbe")) $("cfgCbe").value = state.settings.cbe || "";
+  if (state.isAdmin) {
+    if ($("cfgTelebirr")) $("cfgTelebirr").value = state.settings.telebirr || "";
+    if ($("cfgEbirr")) $("cfgEbirr").value = state.settings.ebirr || "";
+    if ($("cfgCbe")) $("cfgCbe").value = state.settings.cbe || "";
+  }
   if ($("cfgTg")) $("cfgTg").value = state.settings.tg || "";
   if ($("cfgTt")) $("cfgTt").value = state.settings.tt || "";
   if ($("cfgYt")) $("cfgYt").value = state.settings.yt || "";
@@ -361,18 +405,23 @@ function renderAll() {
   [["linkTg", state.settings.tg], ["linkTt", state.settings.tt], ["linkYt", state.settings.yt]].forEach(([id, url]) => {
     const el = $(id);
     if (!el) return;
-    if (url) { el.href = url; el.classList.remove("disabled"); }
-    else { el.removeAttribute("href"); el.classList.add("disabled"); }
+    if (isSafeHttpUrl(url)) {
+      el.href = url;
+      el.classList.remove("disabled");
+    } else {
+      el.removeAttribute("href");
+      el.classList.add("disabled");
+    }
   });
 
   if ($("poolChips")) {
     const validPools = state.pools.filter(isValidPool);
     $("poolChips").innerHTML = validPools
       .map((p) => {
-        const cat = p.category || "ዕጣ";
-        const title = p.title || p.id;
-        const price = Number.isFinite(Number(p.price)) ? ` (${p.price} ብር)` : "";
-        return `<button type="button" class="chip ${p.id === pool.id ? "active" : ""}" data-pid="${p.id}">${cat} · ${title}${price}</button>`;
+        const cat = escapeHtml(p.category || "ዕጣ");
+        const title = escapeHtml(p.title || p.id);
+        const price = Number.isFinite(Number(p.price)) ? ` (${Number(p.price)} ብር)` : "";
+        return `<button type="button" class="chip ${p.id === pool.id ? "active" : ""}" data-pid="${escapeHtml(p.id)}">${cat} · ${title}${escapeHtml(price)}</button>`;
       })
       .join("");
     $("poolChips").querySelectorAll("[data-pid]").forEach((b) => {
@@ -435,21 +484,22 @@ function renderAll() {
 
   if ($("queueBody")) {
     $("queueBody").innerHTML = poolClaims
-      .map((c) => `<tr><td>${c.ticket}</td><td>${privacyName(c.name)}</td><td>${c.method}</td><td>${c.status}</td></tr>`)
+      .map((c) => `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(privacyName(c.name))}</td><td>${escapeHtml(c.method || "Telebirr")}</td><td>${escapeHtml(c.status)}</td></tr>`)
       .join("");
   }
 
   if ($("adminVerifyBody")) {
     $("adminVerifyBody").innerHTML = poolClaims
-      .map((c) => `<tr><td>${c.ticket}</td><td>${c.name}</td><td>${c.status}</td><td><button type="button" class="btn btn-teal btn-sm" data-verify="${c.id}">Verify</button></td></tr>`)
+      .map((c) => `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.status)}</td><td><button type="button" class="btn btn-teal btn-sm" data-verify="${escapeHtml(c.id)}">Verify</button></td></tr>`)
       .join("");
     $("adminVerifyBody").querySelectorAll("[data-verify]").forEach((b) => {
       b.addEventListener("click", async () => {
+        if (!state.isAdmin) return toast("Admin authorization required");
         const target = state.claims.find((x) => x.id === b.dataset.verify);
         if (!target) return;
         target.status = "verified";
         saveLocal();
-        if (state.isAdmin && fb.verifyTicketLive) await fb.verifyTicketLive(target.id).catch(() => {});
+        if (fb.verifyTicketLive) await fb.verifyTicketLive(target.id).catch(() => {});
         renderAll();
         toast(`${target.ticket} verified`);
       });
@@ -457,6 +507,7 @@ function renderAll() {
   }
 
   if ($("adminTabBtn")) $("adminTabBtn").style.display = state.isAdmin ? "" : "none";
+  if ($("adminOnlyTgBox")) $("adminOnlyTgBox").style.display = state.isAdmin ? "" : "none";
   if ($("btnOpenAdminLogin")) $("btnOpenAdminLogin").style.display = state.isAdmin ? "none" : "";
   if ($("btnAdminLogout")) $("btnAdminLogout").style.display = state.isAdmin ? "" : "none";
   if ($("adminSessionLabel")) $("adminSessionLabel").textContent = state.isAdmin ? state.adminEmail : "";
@@ -476,7 +527,11 @@ $("btnOpenAdminLogin")?.addEventListener("click", () => { if ($("adminModal")) $
 $("btnCloseModal")?.addEventListener("click", () => { if ($("adminModal")) $("adminModal").hidden = true; });
 $("btnNotif")?.addEventListener("click", () => {
   if ($("alertList")) {
-    $("alertList").innerHTML = state.alerts.slice().reverse().map((a) => `<div class="card"><strong>${a.am}</strong><div class="tg-preview">${a.post || ""}</div></div>`).join("");
+    $("alertList").innerHTML = state.alerts
+      .slice()
+      .reverse()
+      .map((a) => `<div class="card"><strong>${escapeHtml(a.am || "")}</strong><div class="tg-preview">${escapeHtml(a.post || "")}</div></div>`)
+      .join("");
   }
   if ($("alertModal")) $("alertModal").hidden = false;
 });
@@ -488,12 +543,17 @@ $("alertAmInput")?.addEventListener("input", () => renderTelegramPreview());
 
 document.querySelectorAll("[data-copy-secret]").forEach((btn) => {
   btn.addEventListener("click", async () => {
-    const raw = state.settings[btn.dataset.copySecret] || "";
+    const key = btn.dataset.copySecret;
+    const raw = state.isAdmin
+      ? state.settings[key]
+      : state.settings[`${key}Mask`] || maskSecret(state.settings[key]);
     if (!raw) return;
     await navigator.clipboard?.writeText(raw).catch(() => {});
-    toast(`${btn.dataset.copySecret.toUpperCase()} ሙሉ ቁጥር ተቀድቷል`);
+    toast(state.isAdmin ? `${key.toUpperCase()} ሙሉ ቁጥር ተቀድቷል` : `${key.toUpperCase()} ቁጥር ተቀድቷል`);
   });
 });
+
+$("claimForm")?.addEventListener("submit", (e) => e.preventDefault());
 
 $("btnQuickClaim")?.addEventListener("click", async () => {
   const pool = getActivePool();
@@ -507,8 +567,10 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
 
   for (const ticket of tickets) {
     const id = `${pool.id}_${ticket}`;
-    state.claims.push({ id, poolId: pool.id, ticket, name, phone, method, status: "pending" });
-    if (fb.claimTicketLive) await fb.claimTicketLive({ ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
+    state.claims.push({ id, poolId: pool.id, ticket, name: privacyName(name), method, status: "pending" });
+    if (fb.claimTicketLive) {
+      await fb.claimTicketLive({ poolId: pool.id, ticket, ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
+    }
   }
 
   state.selectedTickets = [];
@@ -533,27 +595,34 @@ $("btnSearchMyTickets")?.addEventListener("click", () => {
   const q = $("myPhoneSearch").value.trim();
   const hits = state.claims.filter((c) => q && (c.phone || "").includes(q));
   $("myTicketsResult").innerHTML = hits.length
-    ? hits.map((h) => `<div class="muted">${h.ticket} · ${privacyName(h.name)} · ${h.status}</div>`).join("")
+    ? hits.map((h) => `<div class="muted">${escapeHtml(h.ticket)} · ${escapeHtml(privacyName(h.name))} · ${escapeHtml(h.status)}</div>`).join("")
     : `<div class="muted">ምንም አልተገኘም</div>`;
 });
 
 $("btnSaveSettings")?.addEventListener("click", async () => {
+  if (!state.isAdmin) return toast("ቅንብር መቀየር የአድሚኑ ብቻ ስልጣን ነው");
   state.settings = {
-    telebirr: $("cfgTelebirr").value.trim(), ebirr: $("cfgEbirr").value.trim(), cbe: $("cfgCbe").value.trim(),
-    tg: $("cfgTg").value.trim(), tt: $("cfgTt").value.trim(), yt: $("cfgYt").value.trim()
+    ...state.settings,
+    telebirr: $("cfgTelebirr").value.trim(),
+    ebirr: $("cfgEbirr").value.trim(),
+    cbe: $("cfgCbe").value.trim(),
+    tg: $("cfgTg").value.trim(),
+    tt: $("cfgTt").value.trim(),
+    yt: $("cfgYt").value.trim()
   };
   saveLocal();
-  if (state.isAdmin && fb.saveSettingsLive) await fb.saveSettingsLive(state.settings).catch(() => {});
+  if (fb.saveSettingsLive) await fb.saveSettingsLive(state.settings).catch(() => {});
   renderAll();
   toast("ተቀምጧል");
 });
 
 $("btnSendScarcityAlert")?.addEventListener("click", async () => {
+  if (!state.isAdmin) return toast("Alert መላክ የአድሚኑ ብቻ ስልጣን ነው");
   const pool = getActivePool();
   const msg = $("alertAmInput").value.trim() || `${getRemainingTickets(pool).length} ቁጥሮች ብቻ ቀርተዋል!`;
   state.alerts.push({ id: Date.now(), am: msg, post: buildVerticalTelegramPost(pool, msg) });
   saveLocal();
-  if (state.isAdmin && fb.saveAlertsMeta) await fb.saveAlertsMeta(state.alerts).catch(() => {});
+  if (fb.saveAlertsMeta) await fb.saveAlertsMeta(state.alerts).catch(() => {});
   if (soundEnabled && "speechSynthesis" in window) {
     const u = new SpeechSynthesisUtterance(msg); u.lang = "am-ET"; speechSynthesis.speak(u);
   }
@@ -561,6 +630,7 @@ $("btnSendScarcityAlert")?.addEventListener("click", async () => {
 });
 
 $("btnCopyTelegramPost")?.addEventListener("click", async () => {
+  if (!state.isAdmin) return toast("የTelegram post መቅዳት የአድሚኑ ብቻ ስልጣን ነው");
   const post = buildVerticalTelegramPost(getActivePool(), $("alertAmInput").value.trim());
   await navigator.clipboard?.writeText(post).catch(() => {});
   toast("Telegram vertical post ተቀድቷል");
@@ -593,6 +663,7 @@ $("btnSoundToggle")?.addEventListener("click", (e) => {
 });
 
 $("btnExportCsv")?.addEventListener("click", () => {
+  if (!state.isAdmin) return toast("CSV ማውጣት የአድሚኑ ብቻ ስልጣን ነው");
   const csv = ["ticket,name,method,status", ...state.claims.map((c) => `${c.ticket},${c.name},${c.method},${c.status}`)].join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
@@ -600,6 +671,7 @@ $("btnExportCsv")?.addEventListener("click", () => {
 });
 
 $("btnStartLiveDraw")?.addEventListener("click", async () => {
+  if (!state.isAdmin) return toast("Live Draw መጀመር የአድሚኑ ብቻ ስልጣን ነው");
   if (isDrawing) return;
   const pool = getActivePool();
   const poolClaims = state.claims.filter((c) => c.poolId === pool.id);
@@ -672,9 +744,7 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   saveLocal();
   renderWinnersBoard(pool);
 
-  if (state.isAdmin && fb.saveWinnerLive) {
-    await fb.saveWinnerLive(pool.id, tier, chosen).catch(() => {});
-  }
+  if (fb.saveWinnerLive) await fb.saveWinnerLive(pool.id, tier, chosen).catch(() => {});
   if (soundEnabled && "speechSynthesis" in window) {
     const u = new SpeechSynthesisUtterance(`እንኳን ደስ አለዎት! ${tier}ኛ ሽልማት አሸናፊ ${chosen.ticket}`);
     u.lang = "am-ET";
@@ -705,7 +775,11 @@ renderAll();
 setModePill("local");
 
 if (fb.watchAuth) {
-  fb.watchAuth((user) => { state.isAdmin = Boolean(user); state.adminEmail = user?.email || ""; renderAll(); });
+  fb.watchAuth((user) => {
+    state.isAdmin = Boolean(user && user.emailVerified);
+    state.adminEmail = state.isAdmin ? (user.email || "") : "";
+    renderAll();
+  });
 }
 
 if (fb.hasValidConfig && fb.subscribeLive) {
@@ -719,7 +793,9 @@ if (fb.hasValidConfig && fb.subscribeLive) {
         if (!merged.some((p) => p.id === POOL_10000.id)) merged.unshift(POOL_10000);
         state.pools = merged;
       }
-      if (Object.keys(remote.settings || {}).length) state.settings = { ...state.settings, ...remote.settings };
+      if (Object.keys(remote.settings || {}).length) {
+        state.settings = { ...state.settings, ...remote.settings };
+      }
       if (remote.winners && Object.keys(remote.winners).length) state.winnersByPool = remote.winners;
       if (remote.alerts?.length) state.alerts = remote.alerts;
       if (remote.tickets?.length) {
@@ -729,10 +805,10 @@ if (fb.hasValidConfig && fb.subscribeLive) {
             id: t.id,
             poolId: t.poolId || "pool-10000",
             ticket: normCode(t.ticket || t.id.split("_").pop()),
-            name: t.name || "ተሳታፊ",
+            name: t.maskedName || t.name || "ተሳታፊ",
             phone: "",
             method: "Telebirr",
-            status: (t.paymentStatus || "").toLowerCase().includes("verified") ? "verified" : "pending"
+            status: (t.status || "").toLowerCase().includes("verified") ? "verified" : "pending"
           }));
         const map = new Map(SEED_CLAIMS.map((c) => [`${c.poolId}::${c.ticket}`, c]));
         remoteClaims.forEach((c) => map.set(`${c.poolId}::${c.ticket}`, c));
