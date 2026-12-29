@@ -81,6 +81,7 @@ function loadState() {
 let state = loadState();
 let soundEnabled = true;
 let lastClaimReceipt = "";
+let isDrawing = false;
 
 function saveLocal() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, selectedTickets: [] }));
@@ -164,6 +165,41 @@ function setClaimButtonHidden(hidden, receiptText = "") {
   } else {
     note.hidden = true;
   }
+}
+
+function fairPick(list) {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return list[arr[0] % list.length];
+}
+
+function renderWinnersBoard(pool) {
+  const w = state.winnersByPool?.[pool.id] || {};
+  const fmt = (item) => (item ? `${item.ticket} · ${privacyName(item.name)}` : "-");
+  if ($("liveWin1")) $("liveWin1").textContent = fmt(w.tier1);
+  if ($("liveWin2")) $("liveWin2").textContent = fmt(w.tier2);
+  if ($("liveWin3")) $("liveWin3").textContent = fmt(w.tier3);
+
+  if ($("winnersList")) {
+    const rows = [1, 2, 3]
+      .map((t) => w[`tier${t}`] ? `<div class="card"><strong>${t}ኛ ሽልማት:</strong> ${w[`tier${t}`].ticket} — ${privacyName(w[`tier${t}`].name)}</div>` : "")
+      .filter(Boolean);
+    $("winnersList").innerHTML = rows.length ? rows.join("") : `<p class="muted">ገና አሸናፊ አልተመዘገበም።</p>`;
+  }
+}
+
+function openWinnerModal(tier, prize, winner) {
+  const modal = $("winnerModal");
+  const body = $("winnerModalBody");
+  if (!modal || !body) return;
+  body.innerHTML = `
+    <div class="muted">${tier}ኛ ሽልማት (${Number(prize).toLocaleString()} ብር)</div>
+    <div class="winner-code-big">${winner.ticket}</div>
+    <div style="font-size:1.2rem;font-weight:800;">${privacyName(winner.name)}</div>
+    <button id="btnConfirmWinnerClose" type="button" class="btn btn-primary">እሺ አረጋግጥ</button>
+  `;
+  modal.hidden = false;
+  $("btnConfirmWinnerClose")?.addEventListener("click", () => { modal.hidden = true; }, { once: true });
 }
 
 function renderAll() {
@@ -275,6 +311,7 @@ function renderAll() {
   if ($("adminSessionLabel")) $("adminSessionLabel").textContent = state.isAdmin ? state.adminEmail : "";
 
   renderTelegramPreview();
+  renderWinnersBoard(pool);
   if (lastClaimReceipt) setClaimButtonHidden(true, lastClaimReceipt);
 }
 
@@ -321,6 +358,61 @@ $("btnCreatePool")?.addEventListener("click", async () => {
   toast(`${title} (${total} ቲኬቶች) ተፈጥሯል`);
 });
 
+$("btnStartLiveDraw")?.addEventListener("click", async () => {
+  if (isDrawing) return;
+  const pool = getActivePool();
+  const poolClaims = state.claims.filter((c) => c.poolId === pool.id);
+  if (!poolClaims.length) return toast("ለዚህ ዕጣ የተቆረጠ ቲኬት የለም");
+
+  const tier = Number($("drawTierSelect")?.value || 1);
+  const seconds = Math.min(30, Math.max(5, Number($("drawDurationSelect")?.value || 15)));
+  const prizeMap = { 1: pool.p1 || 10000, 2: pool.p2 || 2000, 3: pool.p3 || 1000 };
+
+  const currentWinners = state.winnersByPool?.[pool.id] || {};
+  const alreadyWon = new Set([currentWinners.tier1?.ticket, currentWinners.tier2?.ticket, currentWinners.tier3?.ticket].filter(Boolean));
+  const eligible = poolClaims.filter((c) => !alreadyWon.has(c.ticket));
+  const candidates = eligible.length ? eligible : poolClaims;
+  const chosen = fairPick(candidates);
+
+  isDrawing = true;
+  const display = $("drumTicketDisplay");
+  const status = $("liveDrawStatus");
+  const sub = $("drumSubtitle");
+  if (status) status.textContent = `● Spinning (${seconds}s)`;
+  display?.classList.remove("won");
+  display?.classList.add("spinning");
+
+  const start = Date.now();
+  await new Promise((resolve) => {
+    const iv = setInterval(() => {
+      const elapsed = (Date.now() - start) / 1000;
+      const sample = fairPick(candidates);
+      if (display) display.textContent = sample.ticket;
+      if (sub) sub.textContent = `እየተሽከረከረ ነው... ${Math.max(0, Math.ceil(seconds - elapsed))}s`;
+      if (elapsed >= seconds) { clearInterval(iv); resolve(); }
+    }, 110);
+  });
+
+  if (display) { display.classList.remove("spinning"); display.classList.add("won"); display.textContent = chosen.ticket; }
+  if (sub) sub.textContent = `አሸናፊ ተረጋግጧል: ${chosen.ticket}`;
+  if (status) status.textContent = "● Winner Selected";
+
+  state.winnersByPool[pool.id] = { ...currentWinners, [`tier${tier}`]: chosen };
+  saveLocal();
+  renderWinnersBoard(pool);
+
+  if (state.isAdmin && fb.saveWinnerLive) await fb.saveWinnerLive(pool.id, tier, chosen).catch(() => {});
+  if (soundEnabled && "speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(`እንኳን ደስ አለዎት! ${tier}ኛ ሽልማት አሸናፊ ${chosen.ticket}`);
+    u.lang = "am-ET";
+    speechSynthesis.speak(u);
+  }
+  openWinnerModal(tier, prizeMap[tier], chosen);
+  isDrawing = false;
+});
+
+$("btnCloseWinnerModal")?.addEventListener("click", () => { if ($("winnerModal")) $("winnerModal").hidden = true; });
+
 window.addEventListener("error", (ev) => {
   console.error("App error:", ev.error || ev.message);
   toast(`⚠️ ${ev.message || "Script error"}`);
@@ -355,9 +447,7 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
   for (const ticket of tickets) {
     const id = `${pool.id}_${ticket}`;
     state.claims.push({ id, poolId: pool.id, ticket, name, phone, method, status: "pending" });
-    if (fb.claimTicketLive) {
-      await fb.claimTicketLive({ ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
-    }
+    if (fb.claimTicketLive) await fb.claimTicketLive({ ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
   }
 
   state.selectedTickets = [];
@@ -370,10 +460,7 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
 });
 
 $("btnClearSelection")?.addEventListener("click", () => {
-  state.selectedTickets = [];
-  lastClaimReceipt = "";
-  setClaimButtonHidden(false);
-  renderAll();
+  state.selectedTickets = []; lastClaimReceipt = ""; setClaimButtonHidden(false); renderAll();
 });
 
 $("btnSearchMyTickets")?.addEventListener("click", () => {
@@ -475,6 +562,7 @@ if (fb.hasValidConfig && fb.subscribeLive) {
         state.pools = merged;
       }
       if (Object.keys(remote.settings || {}).length) state.settings = { ...state.settings, ...remote.settings };
+      if (remote.winners && Object.keys(remote.winners).length) state.winnersByPool = remote.winners;
       if (remote.alerts?.length) state.alerts = remote.alerts;
       if (remote.tickets?.length) {
         const remoteClaims = remote.tickets
