@@ -144,15 +144,60 @@ function getRemainingTickets(pool) {
   return open;
 }
 
+function getAppBaseUrl() {
+  const clean = `${window.location.origin}${window.location.pathname}`;
+  return clean.endsWith("/") ? clean : clean.replace(/\/[^/]*$/, "/");
+}
+
+function buildTicketDeepLink(pool, ticketCode) {
+  const base = getAppBaseUrl();
+  const params = new URLSearchParams({
+    pool: pool.id,
+    ticket: normCode(ticketCode)
+  });
+  return `${base}?${params.toString()}`;
+}
+
 function buildVerticalTelegramPost(pool, customAlert = "") {
   const open = getRemainingTickets(pool);
-  const tgUrl = (state.settings.tg || "https://t.me").trim();
+  const appUrl = getAppBaseUrl();
+  const heading =
+    open.length === 1
+      ? `🔥 የመጨረሻ 1 ቲኬት ብቻ ቀርቷል! አሁኑኑ ይቁረጡ：`
+      : `🟢 ቀሪ ቲኬቶች (${open.length}):`;
+
   return [
     `🎰 ዕጣ ${pool.title} — ዋጋ ${pool.price} ብር`,
     `🥇 1ኛ: ${pool.p1} · 🥈 2ኛ: ${pool.p2} · 🥉 3ኛ: ${pool.p3}`,
-    customAlert ? `📣 ${customAlert}` : `🟢 ቀሪ ቲኬቶች (${open.length}):`,
-    ...open.map((t) => `• [${t}](${tgUrl}?text=${encodeURIComponent(`${pool.title} ${t}`)})`)
+    customAlert ? `📣 ${customAlert}` : heading,
+    ...open.map((t) => `• [${t}](${buildTicketDeepLink(pool, t)})`),
+    `🎟️ ሙሉ ዕጣ ለማየት: [DS Draw](${appUrl})`
   ].join("\n");
+}
+
+function applyDeepLinkSelection() {
+  const params = new URLSearchParams(window.location.search);
+  const poolParam = params.get("pool");
+  const ticketParam = params.get("ticket");
+
+  if (poolParam && state.pools.some((p) => p.id === poolParam)) {
+    state.activePoolId = poolParam;
+  }
+
+  if (ticketParam) {
+    const code = normCode(ticketParam);
+    const pool = getActivePool();
+    const isTaken = state.claims.some(
+      (c) => c.poolId === pool.id && normCode(c.ticket) === code
+    );
+    if (!isTaken) {
+      state.selectedTickets = [code];
+      switchTab("pane-tickets");
+      toast(`${code} ተመርጧል — ቅጹን ሞልተው ይቁረጡ`);
+    } else {
+      toast(`${code} ቀድሞ ተይዟል፤ ሌላ ቁጥር ይምረጡ`);
+    }
+  }
 }
 
 function renderTelegramPreview() {
@@ -161,10 +206,15 @@ function renderTelegramPreview() {
   if (!preview || !pool) return;
   const open = getRemainingTickets(pool);
   const alertTxt = $("alertAmInput")?.value.trim();
+  const statusLine =
+    open.length === 1
+      ? `<div class="tg-link">🔥 የመጨረሻ 1 ቲኬት ብቻ ቀርቷል!</div>`
+      : "";
   preview.innerHTML = [
     `<strong>🎰 ዕጣ ${pool.title} — ቀሪ ${open.length} ቲኬቶች</strong>`,
+    statusLine,
     alertTxt ? `<div>📣 ${alertTxt}</div>` : "",
-    ...open.map((t) => `<div class="tg-link">🔗 ${t}</div>`)
+    ...open.map((t) => `<div class="tg-link">🔗 ${t} → ${buildTicketDeepLink(pool, t)}</div>`)
   ].filter(Boolean).join("");
 }
 
@@ -614,6 +664,7 @@ setInterval(() => {
 }, 1000);
 
 applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || "light"; } catch { return "light"; } })());
+applyDeepLinkSelection();
 renderAll();
 setModePill("local");
 
@@ -650,6 +701,7 @@ if (fb.hasValidConfig && fb.subscribeLive) {
         remoteClaims.forEach((c) => map.set(`${c.poolId}::${c.ticket}`, c));
         state.claims = [...map.values()];
       }
+      applyDeepLinkSelection();
       saveLocal();
       renderAll();
     },
