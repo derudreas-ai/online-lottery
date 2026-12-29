@@ -1,579 +1,860 @@
-import * as fb from "./firebase-config.js";
+import { USE_FIREBASE, ADMIN_EMAIL, firebaseConfig } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
-const STORAGE_KEY = "ds_draw_state_v1";
+const HOLD_MS = 5 * 60 * 1000;
 
-const defaultState = {
-  settings: {
-    telebirr: "",
-    ebirr: "",
-    cbe: "",
-    tg: "",
-    tt: "",
-    yt: ""
-  },
-  pools: [],
-  activePoolId: null,
-  selectedTickets: [],
-  claims: [],
-  alerts: [],
-  winnersByPool: {},
-  countdownEnd: null,
-  isAdmin: false,
-  adminEmail: ""
+let db = null;
+let auth = null;
+let authModule = null;
+let fs = null;
+let isAdmin = false;
+let currentEmail = "";
+let selectedTicketIds = [];
+let activePoolId = null;
+let unsubPayments = null;
+let soundEnabled = true;
+let lastCelebratedId = null;
+let lastAlertId = null;
+let spinTimer = null;
+
+let pools = [];
+let tickets = [];
+let payments = [];
+let winners = [];
+let alerts = [];
+let liveDrawState = null;
+let settings = {
+  payment: { telebirr: "0911000000", ebirr: "0911000000", cbe: "1000000000000" },
+  liveLinks: { telegram: "", tiktok: "", youtube: "" }
 };
 
-let state = loadLocalState();
-let soundEnabled = true;
-
-function loadLocalState() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    return { ...defaultState, ...(raw || {}), settings: { ...defaultState.settings, ...(raw?.settings || {}) } };
-  } catch {
-    return structuredClone(defaultState);
+function toast(msg, type = "info") {
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  $("toasts").appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("DS Draw", { body: msg });
   }
 }
 
-function saveLocalState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function playAlarmTone() {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [880, 1174.66, 880, 1318.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + i * 0.14 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.14 + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.14);
+      osc.stop(ctx.currentTime + i * 0.14 + 0.3);
+    });
+  } catch (_) {}
 }
 
-function toast(msg, type = "info") {
-  const host = $("toasts");
-  if (!host) return;
-  const el = document.createElement("div");
-  el.className = `toast toast-${type}`;
-  el.textContent = msg;
-  host.appendChild(el);
-  setTimeout(() => el.remove(), 3500);
+function playCelebrationSound(spokenText = "") {
+  if (!soundEnabled) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + i * 0.12 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.12 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.12);
+        osc.stop(ctx.currentTime + i * 0.12 + 0.38);
+      });
+    }
+  } catch (_) {}
+
+  try {
+    if ("speechSynthesis" in window && spokenText) {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(spokenText);
+      utter.rate = 1.0;
+      utter.pitch = 1.1;
+      window.speechSynthesis.speak(utter);
+    }
+  } catch (_) {}
 }
 
-function setModalOpen(modalId, isOpen) {
-  const el = $(modalId);
-  if (!el) return;
-  el.hidden = !isOpen;
-  el.setAttribute("aria-hidden", String(!isOpen));
-  el.classList.toggle("open", isOpen);
+function buildScarcityMessages(pool) {
+  const list = tickets.filter((t) => t.poolId === pool?.id);
+  const claimed = list.filter((t) => t.status !== "Available").length;
+  const total = Number(pool?.totalTickets || list.length || 0);
+  const remaining = Math.max(0, total - claimed);
+  const title = pool?.title || "DS Draw";
+  return {
+    am: `${title} ላይ ${claimed} ቲኬት ተቆርጧል! ${remaining} ቲኬት ብቻ ነው የቀረው። እባክዎን አሁኑኑ በፍጥነት ቀሪውን ቲኬት በመቁረጥ የዕጣው ተጠቃሚ ይሁኑ!`,
+    en: `${claimed} tickets are already claimed in ${title}! Only ${remaining} tickets left. Hurry up and claim your ticket before it sells out!`
+  };
+}
+
+function speakAlert(alertObj, mode = $("alertLang")?.value || "am") {
+  if (!alertObj) return;
+  playAlarmTone();
+  if (!soundEnabled || !("speechSynthesis" in window)) return;
+  const parts = [];
+  if (mode === "am" || mode === "both") {
+    if (alertObj.am) parts.push({ text: alertObj.am, lang: "am-ET" });
+  }
+  if (mode === "en" || mode === "both") {
+    if (alertObj.en) parts.push({ text: alertObj.en, lang: "en-US" });
+  }
+  if (!parts.length && (alertObj.am || alertObj.en)) {
+    parts.push({ text: alertObj.am || alertObj.en, lang: "en-US" });
+  }
+  try {
+    window.speechSynthesis.cancel();
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    parts.forEach((p) => {
+      const utter = new SpeechSynthesisUtterance(p.text);
+      const matched = voices.find((v) => v.lang.toLowerCase().startsWith(p.lang.slice(0, 2)));
+      if (matched) utter.voice = matched;
+      utter.lang = matched?.lang || p.lang;
+      utter.rate = 0.98;
+      window.speechSynthesis.speak(utter);
+    });
+  } catch (_) {}
+}
+
+function showCelebratePopup(text) {
+  $("celebrateText").textContent = text;
+  $("celebrateModal").classList.add("open");
+  playCelebrationSound(`Congratulations! ${text}`);
+}
+
+$("btnCloseCelebrate").addEventListener("click", () => $("celebrateModal").classList.remove("open"));
+$("btnReplayCelebrate").addEventListener("click", () => {
+  const poolWinners = winners.filter((w) => w.poolId === activePoolId);
+  const latest = poolWinners[poolWinners.length - 1] || winners[winners.length - 1];
+  const txt = latest
+    ? `${latest.poolTitle}: 1ኛ ${latest.w1 || "-"}, 2ኛ ${latest.w2 || "-"}, 3ኛ ${latest.w3 || "-"}`
+    : "እንኳን ደስ አለዎት! የDS Draw አሸናፊዎች ይፋ ሆነዋል።";
+  showCelebratePopup(txt);
+});
+
+$("btnSoundToggle").addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  $("btnSoundToggle").textContent = soundEnabled ? "🔊 ድምጽ: ON" : "🔇 ድምጽ: OFF";
+});
+
+function requireAdmin() {
+  if (!isAdmin) { openAdminModal(); return false; }
+  return true;
 }
 
 function switchPane(paneId) {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.pane === paneId));
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.pane === paneId));
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
 }
 
-async function runSaveAction({ btn, closeModalId, resetSelector, saveFn, onSuccess }) {
-  if (!btn || btn.disabled) return;
-  const originalText = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = btn.dataset.busyText || "Saving...";
-
-  try {
-    const result = await saveFn();
-    if (resetSelector) {
-      document.querySelectorAll(`${resetSelector} input:not([type="hidden"]), ${resetSelector} textarea`).forEach((input) => {
-        input.value = "";
-      });
-      if (resetSelector === "[data-pool-form]" && $("poolEditId")) {
-        $("poolEditId").value = "";
-      }
-    }
-    if (typeof onSuccess === "function") onSuccess(result);
-    if (closeModalId) setModalOpen(closeModalId, false);
-  } catch (err) {
-    toast(err?.message || "Save failed", "error");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = originalText;
-  }
+function updateAdminUI() {
+  $("adminTabBtn").style.display = isAdmin ? "inline-block" : "none";
+  $("btnOpenAdminLogin").style.display = isAdmin ? "none" : "inline-block";
+  $("btnAdminLogout").style.display = isAdmin ? "inline-block" : "none";
+  $("adminSessionLabel").textContent = isAdmin ? `Admin: ${currentEmail}` : "";
+  if (!isAdmin && $("adminPane").classList.contains("active")) switchPane("playPane");
 }
 
-function setLiveLink(elId, url) {
-  const el = $(elId);
-  if (!el) return;
-  const clean = (url || "").trim();
-  if (clean) {
-    el.href = clean;
-    el.classList.remove("disabled");
-  } else {
-    el.removeAttribute("href");
-    el.classList.add("disabled");
-  }
+function openAdminModal() {
+  $("adminLoginError").textContent = "";
+  $("adminEmailInput").value = ADMIN_EMAIL || "";
+  $("adminPasswordInput").value = "";
+  $("adminModal").classList.add("open");
+  $("adminPasswordInput").focus();
+}
+function closeAdminModal() { $("adminModal").classList.remove("open"); }
+
+function formatAuthError(err) {
+  const code = err?.code || "auth-error";
+  const map = {
+    "auth/invalid-credential": "ኢሜይል ወይም Password ትክክል አይደለም",
+    "auth/wrong-password": "Password ትክክል አይደለም",
+    "auth/user-not-found": "ተጠቃሚ በFirebase Auth አልተገኘም",
+    "auth/too-many-requests": "ብዙ ሙከራ ተደርጓል፤ Incognito ይሞክሩ",
+    "auth/network-request-failed": "የኢንተርኔት ወይም Ad-Blocker ችግር አለ"
+  };
+  return `${map[code] || "መግቢያ አልተሳካም"} (${code})`;
 }
 
-function getActivePool() {
-  return state.pools.find((p) => p.id === state.activePoolId) || state.pools[0] || null;
-}
+$("btnOpenAdminLogin").addEventListener("click", openAdminModal);
+$("btnCloseModal").addEventListener("click", closeAdminModal);
+$("adminModal").addEventListener("click", (e) => { if (e.target === $("adminModal")) closeAdminModal(); });
 
-function renderSettings() {
-  const s = state.settings;
-  $("payTelebirr").textContent = s.telebirr || "-";
-  $("payEbirr").textContent = s.ebirr || "-";
-  $("payCbe").textContent = s.cbe || "-";
-
-  $("cfgTelebirr").value = s.telebirr || "";
-  $("cfgEbirr").value = s.ebirr || "";
-  $("cfgCbe").value = s.cbe || "";
-  $("cfgTg").value = s.tg || "";
-  $("cfgTt").value = s.tt || "";
-  $("cfgYt").value = s.yt || "";
-
-  setLiveLink("linkTg", s.tg);
-  setLiveLink("linkTt", s.tt);
-  setLiveLink("linkYt", s.yt);
-}
-
-function renderPoolsAndTickets() {
-  const chips = $("poolChips");
-  const pool = getActivePool();
-
-  chips.innerHTML = state.pools
-    .map((p) => `<button type="button" class="chip ${pool && p.id === pool.id ? "active" : ""}" data-pool-id="${p.id}">${p.category} · ${p.title}</button>`)
-    .join("");
-
-  chips.querySelectorAll("[data-pool-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.activePoolId = btn.dataset.poolId;
-      state.selectedTickets = [];
-      saveLocalState();
-      renderAll();
-    });
-  });
-
-  if (!pool) {
-    $("poolTitleView").textContent = "ዕጣ ይምረጡ";
-    $("stPrice").textContent = "0";
-    $("stTotal").textContent = "0";
-    $("stPending").textContent = "0";
-    $("stVerified").textContent = "0";
-    $("prizeSummary").textContent = "";
-    $("ticketGrid").innerHTML = "";
-    $("queueBody").innerHTML = "";
-    $("livePoolLabel").textContent = "ዕጣ";
-    return;
-  }
-
-  const poolClaims = state.claims.filter((c) => c.poolId === pool.id);
-  const pendingCount = poolClaims.filter((c) => c.status === "pending").length;
-  const verifiedCount = poolClaims.filter((c) => c.status === "verified").length;
-  const takenMap = new Map(poolClaims.map((c) => [c.ticket, c]));
-
-  $("poolTitleView").textContent = `${pool.category} — ${pool.title}`;
-  $("livePoolLabel").textContent = pool.title;
-  $("stPrice").textContent = String(pool.price);
-  $("stTotal").textContent = String(pool.total);
-  $("stPending").textContent = String(pendingCount);
-  $("stVerified").textContent = String(verifiedCount);
-  $("prizeSummary").textContent = `🥇 ${pool.p1 || 0} · 🥈 ${pool.p2 || 0} · 🥉 ${pool.p3 || 0}`;
-
-  const selectedLabel = state.selectedTickets.length ? state.selectedTickets.join(", ") : "ምንም";
-  $("selectedTicketsLabel").textContent = `የተመረጡ ቲኬቶች: ${selectedLabel}`;
-
-  const grid = $("ticketGrid");
-  grid.innerHTML = "";
-  for (let i = 1; i <= pool.total; i++) {
-    const code = `T-${String(i).padStart(3, "0")}`;
-    const existing = takenMap.get(code);
-    const isSelected = state.selectedTickets.includes(code);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = `ticket ${existing ? existing.status : ""} ${isSelected ? "selected" : ""}`;
-    btn.textContent = code;
-    btn.disabled = Boolean(existing);
-    btn.addEventListener("click", () => {
-      if (state.selectedTickets.includes(code)) {
-        state.selectedTickets = state.selectedTickets.filter((t) => t !== code);
-      } else {
-        state.selectedTickets.push(code);
-      }
-      renderPoolsAndTickets();
-    });
-    grid.appendChild(btn);
-  }
-
-  $("queueBody").innerHTML = poolClaims
-    .map((c) => `<tr><td>${c.ticket}</td><td>${c.name}</td><td>${c.method}</td><td>${c.status}</td></tr>`)
-    .join("");
-
-  renderAdminPools();
-  renderAdminVerify(pool.id);
-  renderWinners();
-}
-
-function renderAdminPools() {
-  const host = $("adminPoolList");
-  if (!host) return;
-  host.innerHTML = state.pools
-    .map((p) => `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span>${p.title} (${p.total})</span><button type="button" class="btn btn-ghost btn-sm" data-select-pool="${p.id}">ምረጥ</button></div>`)
-    .join("");
-  host.querySelectorAll("[data-select-pool]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.activePoolId = btn.dataset.selectPool;
-      saveLocalState();
-      renderAll();
-    });
-  });
-}
-
-function renderAdminVerify(poolId) {
-  const query = ($("adminSearch")?.value || "").trim().toLowerCase();
-  const rows = state.claims.filter((c) => {
-    if (poolId && c.poolId !== poolId) return false;
-    if (!query) return true;
-    return [c.ticket, c.name, c.phone, c.ref].some((v) => (v || "").toLowerCase().includes(query));
-  });
-
-  $("adminVerifyBody").innerHTML = rows
-    .map(
-      (c) => `
-      <tr>
-        <td>${c.ticket}</td>
-        <td>${c.name}</td>
-        <td>${c.phone} / ${c.ref || "-"}</td>
-        <td>${c.status}</td>
-        <td>
-          <button type="button" class="btn btn-teal btn-sm" data-verify-id="${c.id}">Verify</button>
-        </td>
-      </tr>`
-    )
-    .join("");
-
-  $("adminVerifyBody").querySelectorAll("[data-verify-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = state.claims.find((c) => c.id === btn.dataset.verifyId);
-      if (!target) return;
-      target.status = "verified";
-      saveLocalState();
-      renderPoolsAndTickets();
-      toast(`${target.ticket} verified`, "success");
-    });
-  });
-}
-
-function renderWinners() {
-  const pool = getActivePool();
-  const win = (pool && state.winnersByPool[pool.id]) || { w1: "-", w2: "-", w3: "-" };
-  $("liveWin1").textContent = win.w1 || "-";
-  $("liveWin2").textContent = win.w2 || "-";
-  $("liveWin3").textContent = win.w3 || "-";
-
-  $("winnersList").innerHTML = Object.entries(state.winnersByPool)
-    .map(([pid, w]) => {
-      const p = state.pools.find((x) => x.id === pid);
-      return `<div class="card"><strong>${p ? p.title : pid}</strong>: 🥇 ${w.w1 || "-"} · 🥈 ${w.w2 || "-"} · 🥉 ${w.w3 || "-"}</div>`;
-    })
-    .join("");
-}
-
-function renderAlerts() {
-  $("alertList").innerHTML = state.alerts
-    .slice()
-    .reverse()
-    .map((a) => `<div class="card"><strong>${a.am}</strong>${a.en ? `<div class="muted">${a.en}</div>` : ""}</div>`)
-    .join("");
-}
-
-function renderAdminSession() {
-  $("adminTabBtn").style.display = state.isAdmin ? "" : "none";
-  $("btnOpenAdminLogin").style.display = state.isAdmin ? "none" : "";
-  $("btnAdminLogout").style.display = state.isAdmin ? "" : "none";
-  $("adminSessionLabel").textContent = state.isAdmin ? state.adminEmail || "Admin" : "";
-}
-
-function renderAll() {
-  renderSettings();
-  renderPoolsAndTickets();
+$("btnNotif").addEventListener("click", () => {
   renderAlerts();
-  renderAdminSession();
-}
-
-function speakAlert(text, lang = "am") {
-  if (!soundEnabled || !("speechSynthesis" in window) || !text) return;
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = lang === "en" ? "en-US" : "am-ET";
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utter);
-}
-
-// Tabs
-document.querySelectorAll(".tab").forEach((tab) => {
-  tab.addEventListener("click", () => switchPane(tab.dataset.pane));
+  $("alertModal").classList.add("open");
+});
+$("btnCloseAlertModal").addEventListener("click", () => $("alertModal").classList.remove("open"));
+$("alertModal").addEventListener("click", (e) => {
+  if (e.target === $("alertModal")) $("alertModal").classList.remove("open");
 });
 
-// Copy buttons
+$("btnEnablePush").addEventListener("click", async () => {
+  if (!("Notification" in window)) return alert("Push Notification አይደገፍም።");
+  const p = await Notification.requestPermission();
+  if (p === "granted") toast("Push Notification በርቷል ✅");
+});
+
+$("btnSpeakLatestAlert").addEventListener("click", () => {
+  const sorted = [...alerts].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  const pool = pools.find((p) => p.id === activePoolId);
+  const target = sorted[0] || (pool ? buildScarcityMessages(pool) : null);
+  if (target) speakAlert(target);
+});
+
+async function publishAlert(amText, enText, voiceUrl = "") {
+  if (!requireAdmin() || !db || !fs) return;
+  const pool = pools.find((p) => p.id === activePoolId);
+  const auto = buildScarcityMessages(pool);
+  await fs.addDoc(fs.collection(db, "alerts"), {
+    poolId: activePoolId || "",
+    poolTitle: pool?.title || "DS Draw",
+    am: (amText || "").trim() || auto.am,
+    en: (enText || "").trim() || auto.en,
+    voiceUrl: (voiceUrl || "").trim(),
+    createdAtMs: Date.now()
+  });
+  toast("📣 ማስታወቂያ ተልኳል ✅");
+}
+
+$("btnSendScarcityAlert").addEventListener("click", () => {
+  const pool = pools.find((p) => p.id === activePoolId);
+  const auto = buildScarcityMessages(pool);
+  publishAlert(auto.am, auto.en, $("alertVoiceUrl").value);
+});
+
+$("btnSendCustomAlert").addEventListener("click", () => {
+  const am = $("alertAmInput").value.trim();
+  const en = $("alertEnInput").value.trim();
+  const voiceUrl = $("alertVoiceUrl").value.trim();
+  if (!am && !en && !voiceUrl) return alert("ማስታወቂያ ወይም Voice Link ያስገቡ።");
+  publishAlert(am, en, voiceUrl);
+  $("alertAmInput").value = ""; $("alertEnInput").value = ""; $("alertVoiceUrl").value = "";
+});
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.pane === "adminPane" && !isAdmin) return openAdminModal();
+    switchPane(btn.dataset.pane);
+  });
+});
+
 document.querySelectorAll("[data-copy]").forEach((btn) => {
   btn.addEventListener("click", async () => {
-    const val = $(btn.dataset.copy)?.textContent || "";
-    if (!val || val === "-") return;
-    await navigator.clipboard?.writeText(val).catch(() => {});
-    toast(`Copied: ${val}`, "success");
-  });
-});
-
-// Participant claim / hold
-$("btnQuickClaim").addEventListener("click", (e) => {
-  runSaveAction({
-    btn: e.currentTarget,
-    resetSelector: "[data-claim-form]",
-    saveFn: async () => {
-      const pool = getActivePool();
-      if (!pool) throw new Error("መጀመሪያ ዕጣ ይምረጡ");
-      if (!state.selectedTickets.length) throw new Error("ቢያንስ አንድ ቲኬት ይምረጡ");
-      const name = $("pName").value.trim();
-      const phone = $("pPhone").value.trim();
-      if (!name || !phone) throw new Error("ስም እና ስልክ ያስገቡ");
-
-      const method = $("pMethod").value;
-      const ref = $("pRef").value.trim();
-      const status = ref ? "pending" : "held";
-
-      for (const ticket of state.selectedTickets) {
-        state.claims.push({
-          id: `${pool.id}-${ticket}-${Date.now()}`,
-          poolId: pool.id,
-          ticket,
-          name,
-          phone,
-          method,
-          ref,
-          status
-        });
-      }
-      state.selectedTickets = [];
-      saveLocalState();
-    },
-    onSuccess: () => {
-      renderPoolsAndTickets();
-      toast("ቲኬቶች ተይዘዋል / ተልከዋል", "success");
-    }
+    const val = $(btn.dataset.copy).textContent.trim();
+    try { await navigator.clipboard.writeText(val); } catch (_) {}
+    toast(`ተቀድቷል: ${val}`);
   });
 });
 
 $("btnClearSelection").addEventListener("click", () => {
-  state.selectedTickets = [];
-  renderPoolsAndTickets();
+  selectedTicketIds = [];
+  renderTickets();
 });
 
 $("btnSearchMyTickets").addEventListener("click", () => {
-  const q = $("myPhoneSearch").value.trim();
-  const matches = state.claims.filter((c) => !q || c.phone.includes(q));
-  $("myTicketsResult").innerHTML = matches.length
-    ? matches.map((m) => `<div class="muted">${m.ticket} · ${m.status}</div>`).join("")
-    : `<div class="muted">ምንም ቲኬት አልተገኘም</div>`;
+  const q = ($("myPhoneSearch").value || "").trim();
+  const box = $("myTicketsResult");
+  if (!q) { box.innerHTML = `<small class="muted">ስልክ ቁጥር ያስገቡ።</small>`; return; }
+  const matches = tickets.filter((t) => (t.phone || "").includes(q));
+  if (!matches.length) { box.innerHTML = `<small class="muted">ምንም ቲኬት አልተገኘም።</small>`; return; }
+  box.innerHTML = matches.map((t) => {
+    const pool = pools.find((p) => p.id === t.poolId);
+    return `<div class="pay-row"><span><strong>${pool?.title || ""} · ${t.ticket}</strong></span><span class="badge ${t.paymentStatus === "Verified" ? "b-verified" : "b-pending"}">${t.paymentStatus}</span></div>`;
+  }).join("");
 });
 
-// Admin save settings (auto-updates public payment numbers & live links)
-$("btnSaveSettings").addEventListener("click", (e) => {
-  runSaveAction({
-    btn: e.currentTarget,
-    saveFn: async () => {
-      state.settings = {
-        telebirr: $("cfgTelebirr").value.trim(),
-        ebirr: $("cfgEbirr").value.trim(),
-        cbe: $("cfgCbe").value.trim(),
-        tg: $("cfgTg").value.trim(),
-        tt: $("cfgTt").value.trim(),
-        yt: $("cfgYt").value.trim()
-      };
-      saveLocalState();
-    },
-    onSuccess: () => {
-      renderSettings();
-      toast("የክፍያ አካውንቶች ተቀምጠዋል", "success");
-    }
-  });
-});
+$("adminSearch").addEventListener("input", renderAdminVerify);
 
-// Admin save pool (resets form & selects new pool)
-$("btnSavePool").addEventListener("click", (e) => {
-  runSaveAction({
-    btn: e.currentTarget,
-    resetSelector: "[data-pool-form]",
-    saveFn: async () => {
-      const title = $("poolTitle").value.trim();
-      const price = Number($("poolPrice").value || 0);
-      const total = Math.min(1000, Math.max(1, Number($("poolTotal").value || 0)));
-      if (!title || !price || !total) throw new Error("የዕጣ ስም፣ ዋጋ እና ብዛት ያስገቡ");
-
-      const pool = {
-        id: $("poolEditId").value || `pool-${Date.now()}`,
-        category: $("poolCategory").value,
-        title,
-        price,
-        total,
-        p1: Number($("poolP1").value || 0),
-        p2: Number($("poolP2").value || 0),
-        p3: Number($("poolP3").value || 0)
-      };
-
-      const idx = state.pools.findIndex((p) => p.id === pool.id);
-      if (idx >= 0) state.pools[idx] = pool;
-      else state.pools.unshift(pool);
-      state.activePoolId = pool.id;
-      saveLocalState();
-      return pool;
-    },
-    onSuccess: (pool) => {
-      renderPoolsAndTickets();
-      toast(`ዕጣ "${pool.title}" ተፈጥሯል`, "success");
-    }
-  });
-});
-
-$("btnClearPoolForm").addEventListener("click", () => {
-  document.querySelectorAll('[data-pool-form] input').forEach((i) => {
-    i.value = "";
-  });
-});
-
-$("btnStart5Min").addEventListener("click", () => {
-  state.countdownEnd = Date.now() + 5 * 60 * 1000;
-  saveLocalState();
-  toast("5 ደቂቃ ቆጠራ ተጀምሯል", "info");
-});
-
-// Publish winners (auto-updates live & winners panes)
-$("btnPublishWinners").addEventListener("click", (e) => {
-  runSaveAction({
-    btn: e.currentTarget,
-    resetSelector: "[data-winners-form]",
-    saveFn: async () => {
-      const pool = getActivePool();
-      if (!pool) throw new Error("መጀመሪያ ዕጣ ይምረጡ");
-      const win = {
-        w1: $("win1").value.trim(),
-        w2: $("win2").value.trim(),
-        w3: $("win3").value.trim()
-      };
-      state.winnersByPool[pool.id] = win;
-      saveLocalState();
-      return win;
-    },
-    onSuccess: (win) => {
-      renderWinners();
-      $("celebrateText").textContent = `🥇 ${win.w1 || "-"} · 🥈 ${win.w2 || "-"} · 🥉 ${win.w3 || "-"}`;
-      setModalOpen("celebrateModal", true);
-      toast("ውጤት ይፋ ሆኗል", "success");
-    }
-  });
-});
-
-// Alerts (resets inputs & closes alert modal if open)
-function sendAlert(isScarcity, btn) {
-  runSaveAction({
-    btn,
-    closeModalId: "alertModal",
-    resetSelector: "[data-alert-form]",
-    saveFn: async () => {
-      const pool = getActivePool();
-      const taken = pool ? state.claims.filter((c) => c.poolId === pool.id).length : 0;
-      const remaining = pool ? Math.max(0, pool.total - taken) : 0;
-      const am = isScarcity
-        ? `${pool ? pool.title : "ዕጣ"}: ${remaining} ቲኬቶች ብቻ ቀርተዋል!`
-        : $("alertAmInput").value.trim() || `${remaining} ቲኬቶች ቀርተዋል`;
-      const en = $("alertEnInput").value.trim();
-      const voiceUrl = $("alertVoiceUrl").value.trim();
-      const alertItem = { id: Date.now(), am, en, voiceUrl };
-      state.alerts.push(alertItem);
-      saveLocalState();
-      return alertItem;
-    },
-    onSuccess: (item) => {
-      renderAlerts();
-      speakAlert(item.am, $("alertLang")?.value || "am");
-      toast("Alert ተልኳል", "success");
-    }
-  });
-}
-
-$("btnSendScarcityAlert").addEventListener("click", (e) => sendAlert(true, e.currentTarget));
-$("btnSendCustomAlert").addEventListener("click", (e) => sendAlert(false, e.currentTarget));
-
-// Modals open/close
-$("btnOpenAdminLogin").addEventListener("click", () => setModalOpen("adminModal", true));
-$("btnCloseModal").addEventListener("click", () => setModalOpen("adminModal", false));
-$("btnNotif").addEventListener("click", () => setModalOpen("alertModal", true));
-$("btnCloseAlertModal").addEventListener("click", () => setModalOpen("alertModal", false));
-$("btnCloseCelebrate").addEventListener("click", () => setModalOpen("celebrateModal", false));
-
-$("adminLoginForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const submitBtn = e.currentTarget.querySelector('button[type="submit"]');
-  runSaveAction({
-    btn: submitBtn,
-    closeModalId: "adminModal",
-    saveFn: async () => {
-      const email = $("adminEmailInput").value.trim();
-      const password = $("adminPasswordInput").value;
-      if (!email || !password) throw new Error("Email እና Password ያስገቡ");
-      if (typeof fb.loginAdmin === "function") {
-        await fb.loginAdmin(email, password);
-      }
-      state.isAdmin = true;
-      state.adminEmail = email;
-      saveLocalState();
-    },
-    onSuccess: () => {
-      $("adminPasswordInput").value = "";
-      $("adminLoginError").textContent = "";
-      renderAdminSession();
-      switchPane("adminPane");
-      toast("Admin ገብቷል", "success");
-    }
-  });
-});
-
-$("btnAdminLogout").addEventListener("click", async () => {
-  if (typeof fb.logoutAdmin === "function") await fb.logoutAdmin().catch(() => {});
-  state.isAdmin = false;
-  state.adminEmail = "";
-  saveLocalState();
-  renderAdminSession();
-  switchPane("playPane");
-});
-
-$("btnSoundToggle").addEventListener("click", (e) => {
-  soundEnabled = !soundEnabled;
-  e.currentTarget.textContent = `🔊 ድምጽ: ${soundEnabled ? "ON" : "OFF"}`;
-});
-
-$("btnSpeakLatestAlert").addEventListener("click", () => {
-  const latest = state.alerts[state.alerts.length - 1];
-  if (latest) speakAlert(latest.am, $("alertLang")?.value || "am");
+$("btnCopyTelegramDigest").addEventListener("click", async () => {
+  const pool = pools.find((p) => p.id === activePoolId);
+  if (!pool) return;
+  const list = tickets.filter((t) => t.poolId === pool.id);
+  const avail = list.filter((t) => t.status === "Available").map((t) => t.ticket);
+  const pending = list.filter((t) => t.status !== "Available").length;
+  const text = [
+    `🎰 *${pool.title}* (${pool.category || "ዕጣ"})`,
+    `💰 ዋጋ: ${Number(pool.price || 0).toLocaleString()} ብር | 🎟️ ጠቅላላ: ${pool.totalTickets || list.length}`,
+    `✅ ተይዟል/Pending: ${pending} | 🟢 ቀሪ: ${avail.length}`,
+    `📋 ቀሪ ቲኬቶች: ${avail.slice(0, 80).join(", ")}${avail.length > 80 ? " ..." : ""}`,
+    `💳 Telebirr: ${settings.payment?.telebirr || "-"} | eBirr: ${settings.payment?.ebirr || "-"} | CBE: ${settings.payment?.cbe || "-"}`
+  ].join("\n");
+  try { await navigator.clipboard.writeText(text); } catch (_) {}
+  toast("✈️ Telegram Digest ተቀድቷል! በግሩፑ ይለጥፉ።");
 });
 
 $("btnExportCsv").addEventListener("click", () => {
-  const lines = ["ticket,name,phone,method,ref,status", ...state.claims.map((c) => [c.ticket, c.name, c.phone, c.method, c.ref, c.status].join(","))];
-  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const pool = pools.find((p) => p.id === activePoolId);
+  const list = tickets.filter((t) => t.poolId === activePoolId);
+  const rows = [["Pool", "Ticket", "Status", "PaymentStatus", "Name", "Phone", "Method", "Ref"]];
+  list.forEach((t) => {
+    const pay = payments.find((p) => p.id === t.id);
+    rows.push([
+      pool?.title || t.poolId, t.ticket, t.status, t.paymentStatus,
+      t.name || "", t.phone || "", pay?.paymentMethod || "", pay?.paymentRef || ""
+    ]);
+  });
+  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "ds-draw-claims.csv";
+  a.download = `${pool?.id || "ds-draw"}-tickets.csv`;
   a.click();
   URL.revokeObjectURL(url);
+  toast("📥 CSV ወርዷል ✅");
 });
 
-$("btnCopyTelegramDigest").addEventListener("click", async () => {
-  const pool = getActivePool();
-  const rows = state.claims.filter((c) => !pool || c.poolId === pool.id);
-  const text = rows.map((c) => `${c.ticket} - ${c.name} (${c.status})`).join("\n") || "No claims";
-  await navigator.clipboard?.writeText(text).catch(() => {});
-  toast("Telegram digest copied", "success");
+async function initFirebase() {
+  if (!USE_FIREBASE) { $("modePill").textContent = "● Offline"; return; }
+  if (!firebaseConfig?.apiKey || firebaseConfig.apiKey.startsWith("YOUR_")) {
+    $("modePill").textContent = "● Config Needed";
+    return;
+  }
+
+  try {
+    const { initializeApp } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
+    fs = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
+    authModule = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+
+    const app = initializeApp(firebaseConfig);
+    db = fs.getFirestore(app);
+    auth = authModule.getAuth(app);
+
+    authModule.onAuthStateChanged(auth, (user) => {
+      const expected = (ADMIN_EMAIL || "").toLowerCase();
+      isAdmin = Boolean(user && (!expected || (user.email || "").toLowerCase() === expected));
+      currentEmail = user?.email || "";
+      updateAdminUI();
+      subscribePayments();
+    });
+
+    const markLive = () => { $("modePill").textContent = "● Live"; };
+
+    fs.onSnapshot(fs.doc(db, "settings", "payment"), (snap) => {
+      markLive();
+      if (snap.exists()) { settings = { ...settings, ...snap.data() }; renderSettings(); }
+    }, () => { $("modePill").textContent = "● Rules/Net Check"; });
+
+    fs.onSnapshot(fs.collection(db, "pools"), (snap) => {
+      markLive();
+      pools = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!activePoolId && pools.length) activePoolId = pools[0].id;
+      if (activePoolId && !pools.some((p) => p.id === activePoolId)) activePoolId = pools[0]?.id || null;
+      renderPools(); renderTickets(); renderDrumBalls();
+    });
+
+    fs.onSnapshot(fs.collection(db, "tickets"), (snap) => {
+      markLive();
+      tickets = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.seq || 0) - (b.seq || 0));
+      renderTickets(); renderDrumBalls();
+    });
+
+    fs.onSnapshot(fs.collection(db, "winners"), (snap) => {
+      markLive();
+      winners = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderWinners();
+      if (winners.length) {
+        const latest = winners[winners.length - 1];
+        const wKey = latest.id || `${latest.poolId}-${latest.w1}-${latest.w2}-${latest.w3}`;
+        if (lastCelebratedId && lastCelebratedId !== wKey) {
+          showCelebratePopup(`${latest.poolTitle}: 1ኛ ${latest.w1 || "-"}, 2ኛ ${latest.w2 || "-"}, 3ኛ ${latest.w3 || "-"}`);
+        }
+        lastCelebratedId = wKey;
+      }
+    });
+
+    fs.onSnapshot(fs.collection(db, "alerts"), (snap) => {
+      alerts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderAlerts();
+      const sorted = [...alerts].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      const latest = sorted[0];
+      if (latest && lastAlertId && lastAlertId !== latest.id) {
+        toast(`🔔 ${latest.am || latest.en}`, "warn");
+        speakAlert(latest);
+      }
+      if (latest) lastAlertId = latest.id;
+    });
+
+    fs.onSnapshot(fs.doc(db, "meta", "live_draw"), (snap) => {
+      if (!snap.exists()) return;
+      liveDrawState = snap.data();
+      syncLiveDrawUI();
+    });
+  } catch (err) {
+    $("modePill").textContent = "● Init Error";
+    console.error(err);
+  }
+}
+
+function subscribePayments() {
+  if (unsubPayments) { unsubPayments(); unsubPayments = null; }
+  if (!isAdmin || !db || !fs) { payments = []; renderAdminVerify(); return; }
+  unsubPayments = fs.onSnapshot(fs.collection(db, "ticket_payments"), (snap) => {
+    payments = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderAdminVerify();
+  }, () => {});
+}
+
+$("adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!auth || !authModule) return;
+  const email = $("adminEmailInput").value.trim();
+  const password = $("adminPasswordInput").value;
+  $("adminLoginError").textContent = "";
+  try {
+    const cred = await authModule.signInWithEmailAndPassword(auth, email, password);
+    const expected = (ADMIN_EMAIL || "").toLowerCase();
+    if (expected && (cred.user.email || "").toLowerCase() !== expected) {
+      await authModule.signOut(auth);
+      $("adminLoginError").textContent = "የአድሚን ፈቃድ የለውም።";
+      return;
+    }
+    closeAdminModal();
+    switchPane("adminPane");
+    toast("የአስተዳዳሪ መግቢያ ተሳክቷል ✅");
+  } catch (err) {
+    $("adminLoginError").textContent = formatAuthError(err);
+  }
 });
 
-$("adminSearch").addEventListener("input", () => {
-  const pool = getActivePool();
-  renderAdminVerify(pool?.id);
+$("btnResetPassword").addEventListener("click", async () => {
+  const email = ($("adminEmailInput").value || ADMIN_EMAIL || "").trim();
+  if (!email || !authModule) return;
+  try {
+    await authModule.sendPasswordResetEmail(auth, email);
+    $("adminLoginError").textContent = `Reset email ወደ ${email} ተልኳል።`;
+  } catch (err) {
+    $("adminLoginError").textContent = formatAuthError(err);
+  }
 });
 
-// Countdown ticker
+$("btnAdminLogout").addEventListener("click", async () => {
+  await authModule.signOut(auth);
+  toast("ወጥተዋል።");
+});
+
+// Bulk + 2-Step Hold (Ref optional; multi-ticket per phone allowed)
+$("btnQuickClaim").addEventListener("click", async () => {
+  if (!activePoolId) return alert("መጀመሪያ ዕጣ ይምረጡ።");
+  if (!selectedTicketIds.length) return alert("ቢያንስ አንድ ቲኬት ይምረጡ።");
+  const name = $("pName").value.trim();
+  const phone = $("pPhone").value.trim();
+  const paymentMethod = $("pMethod").value;
+  const paymentRef = $("pRef").value.trim();
+  if (!name || phone.length < 9) return alert("ስም እና ስልክ ያስገቡ።");
+
+  const hasRef = paymentRef.length >= 3;
+  const holdUntil = Date.now() + HOLD_MS;
+
+  try {
+    for (const ticketId of selectedTicketIds) {
+      const tRef = fs.doc(db, "tickets", ticketId);
+      const pRefDoc = fs.doc(db, "ticket_payments", ticketId);
+      await fs.runTransaction(db, async (tx) => {
+        const tSnap = await tx.get(tRef);
+        if (!tSnap.exists() || tSnap.data().status !== "Available") {
+          throw new Error(`${ticketId} ተይዟል።`);
+        }
+        tx.update(tRef, {
+          status: hasRef ? "Claimed" : "Held",
+          name, phone, holdUntil,
+          paymentStatus: hasRef ? "Pending Verification" : "Awaiting Ref",
+          claimedAt: fs.serverTimestamp()
+        });
+        tx.set(pRefDoc, {
+          ticketId, poolId: tSnap.data().poolId, phone, paymentMethod,
+          paymentRef: paymentRef || "", holdUntil, createdAt: fs.serverTimestamp()
+        });
+      });
+    }
+    $("pName").value = ""; $("pPhone").value = ""; $("pRef").value = "";
+    const count = selectedTicketIds.length;
+    selectedTicketIds = [];
+    renderTickets();
+    toast(hasRef ? `${count} ቲኬቶች ተልከዋል ✅` : `${count} ቲኬቶች ተይዘዋል (Manual Release ይጠብቃል) ⏱️`, "warn");
+  } catch (err) {
+    alert(err.message || "መያዝ አልተሳካም።");
+  }
+});
+
+$("btnSaveSettings").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
+  settings = {
+    payment: { telebirr: $("cfgTelebirr").value.trim(), ebirr: $("cfgEbirr").value.trim(), cbe: $("cfgCbe").value.trim() },
+    liveLinks: { telegram: $("cfgTg").value.trim(), tiktok: $("cfgTt").value.trim(), youtube: $("cfgYt").value.trim() }
+  };
+  await fs.setDoc(fs.doc(db, "settings", "payment"), settings, { merge: true });
+  toast("ተቀምጧል ✅");
+});
+
+async function generateTicketsInChunks(poolId, total) {
+  const CHUNK = 450;
+  for (let start = 1; start <= total; start += CHUNK) {
+    const end = Math.min(total, start + CHUNK - 1);
+    const batch = fs.writeBatch(db);
+    for (let i = start; i <= end; i++) {
+      const code = "T-" + String(i).padStart(total >= 1000 ? 4 : 3, "0");
+      batch.set(fs.doc(db, "tickets", `${poolId}_${code}`), {
+        poolId, seq: i, ticket: code, status: "Available", paymentStatus: "None", name: "", phone: ""
+      });
+    }
+    await batch.commit();
+  }
+}
+
+$("btnSavePool").addEventListener("click", async () => {
+  if (!requireAdmin()) return;
+  const editId = $("poolEditId").value.trim();
+  const existing = pools.find((p) => p.id === editId);
+  if (existing?.locked) return alert("🔒 Verified ክፍያ ስላለው መቀየር አይቻልም።");
+
+  const category = $("poolCategory").value;
+  const title = $("poolTitle").value.trim() || `${category} ዕጣ`;
+  const price = Math.max(1, Number($("poolPrice").value) || 500);
+  const total = Math.max(1, Math.min(1000, Number($("poolTotal").value) || 100));
+  const poolId = editId || `${category.replace(/\s+/g, "-").toLowerCase()}-${Date.now()}`;
+
+  await fs.setDoc(fs.doc(db, "pools", poolId), {
+    category, title, price, totalTickets: total,
+    prize1: Number($("poolP1").value) || 10000,
+    prize2: Number($("poolP2").value) || 3000,
+    prize3: Number($("poolP3").value) || 1000,
+    locked: existing?.locked || false,
+    countdownEndsAt: existing?.countdownEndsAt || null,
+    createdAt: existing?.createdAt || Date.now()
+  }, { merge: true });
+
+  if (!editId) {
+    toast(`⏳ ${total} ቲኬቶች እየተፈጠሩ ነው...`, "warn");
+    await generateTicketsInChunks(poolId, total);
+  }
+  activePoolId = poolId;
+  selectedTicketIds = [];
+  $("poolEditId").value = "";
+  toast(`"${title}" ተፈጠረ ✅`);
+});
+
+$("btnClearPoolForm").addEventListener("click", () => {
+  $("poolEditId").value = "";
+  $("poolTitle").value = ""; $("poolPrice").value = ""; $("poolTotal").value = "";
+  $("poolP1").value = ""; $("poolP2").value = ""; $("poolP3").value = "";
+  ["poolCategory", "poolTitle", "poolPrice", "poolTotal", "poolP1", "poolP2", "poolP3", "btnSavePool"]
+    .forEach((k) => { $(k).disabled = false; });
+  $("poolLockNotice").textContent = "ነባር የቆረጡ ሰዎች ዕጣና ቲኬት ሳይነካ አዲስ ዕጣ ይፈጠራል።";
+});
+
+$("btnStart5Min").addEventListener("click", async () => {
+  if (!requireAdmin() || !activePoolId) return;
+  await fs.updateDoc(fs.doc(db, "pools", activePoolId), {
+    countdownEndsAt: Date.now() + 5 * 60 * 1000
+  });
+  toast("⏱️ 5 ደቂቃ ቆጠራ ተጀምሯል!", "warn");
+});
+
+$("btnTriggerLiveDraw").addEventListener("click", async () => {
+  if (!requireAdmin() || !activePoolId) return;
+  const pool = pools.find((p) => p.id === activePoolId);
+  const poolTickets = tickets.filter((t) => t.poolId === activePoolId);
+  const verified = poolTickets.filter((t) => t.paymentStatus === "Verified");
+  const source = verified.length >= 3 ? verified : poolTickets;
+  if (!source.length) return alert("ቲኬት የለም።");
+
+  const shuffled = [...source].sort(() => Math.random() - 0.5);
+  const w1 = shuffled[0]?.ticket || "-";
+  const w2 = shuffled[1]?.ticket || "-";
+  const w3 = shuffled[2]?.ticket || "-";
+  $("win1").value = w1; $("win2").value = w2; $("win3").value = w3;
+
+  await fs.setDoc(fs.doc(db, "meta", "live_draw"), {
+    poolId: activePoolId, poolTitle: pool?.title || "ዕጣ",
+    spinningUntil: Date.now() + 6000, w1, w2, w3, updatedAt: Date.now()
+  });
+  switchPane("livePane");
+});
+
+window.verifyTicket = async (ticketId, action) => {
+  if (!requireAdmin()) return;
+  const t = tickets.find((x) => x.id === ticketId);
+  if (!t) return;
+  const batch = fs.writeBatch(db);
+  if (action === "Verified") {
+    batch.update(fs.doc(db, "tickets", ticketId), { paymentStatus: "Verified", status: "Claimed" });
+    batch.update(fs.doc(db, "pools", t.poolId), { locked: true });
+  } else {
+    // Manual Release (ወደ ገበያ መመለስ)
+    batch.update(fs.doc(db, "tickets", ticketId), {
+      paymentStatus: "None", status: "Available", name: "", phone: "", holdUntil: null
+    });
+    batch.delete(fs.doc(db, "ticket_payments", ticketId));
+  }
+  await batch.commit();
+  toast(`${t.ticket} — ${action === "Verified" ? "Verified ✅" : "Released ወደ ገበያ ♻️"}`);
+};
+
+window.sendTicketReminder = async (ticketId, stage = 1) => {
+  if (!requireAdmin()) return;
+  const t = tickets.find((x) => x.id === ticketId);
+  if (!t) return;
+  const pool = pools.find((p) => p.id === t.poolId);
+  const am = stage === 1
+    ? `🔔 ማሳሰቢያ (${pool?.title || "DS Draw"}): ${t.ticket} በስምዎ (${t.name || ""}) ተይዟል። እባክዎን የደረሰኝ ቁጥር ያስገቡ!`
+    : `⚠️ ማስጠንቀቂያ: ${t.ticket} ክፍያ ካልገባ ከ5 ደቂቃ በኋላ ሊሰረዝ ይችላል!`;
+  await fs.addDoc(fs.collection(db, "alerts"), {
+    poolId: t.poolId, poolTitle: pool?.title || "DS Draw",
+    targetPhone: t.phone || "", targetTicket: t.ticket,
+    am, en: `Reminder for ${t.ticket}: please submit payment reference.`, createdAtMs: Date.now()
+  });
+  toast(`📣 Stage ${stage} reminder ለ ${t.ticket} ተልኳል`);
+};
+
+$("btnPublishWinners").addEventListener("click", async () => {
+  if (!requireAdmin() || !activePoolId) return;
+  const pool = pools.find((p) => p.id === activePoolId);
+  const w1 = $("win1").value.trim(); const w2 = $("win2").value.trim(); const w3 = $("win3").value.trim();
+  await fs.addDoc(fs.collection(db, "winners"), {
+    poolId: activePoolId, poolTitle: pool?.title || "ዕጣ", w1, w2, w3, createdAt: new Date().toLocaleString()
+  });
+  await fs.setDoc(fs.doc(db, "meta", "live_draw"), {
+    poolId: activePoolId, poolTitle: pool?.title || "ዕጣ", spinningUntil: 0, w1, w2, w3, updatedAt: Date.now()
+  }, { merge: true });
+  toast("🏆 አሸናፊዎች ይፋ ሆኑ!");
+});
+
+function syncLiveDrawUI() {
+  if (!liveDrawState) return;
+  $("livePoolLabel").textContent = liveDrawState.poolTitle || "ዕጣ";
+  $("liveWin1").textContent = liveDrawState.w1 || "-";
+  $("liveWin2").textContent = liveDrawState.w2 || "-";
+  $("liveWin3").textContent = liveDrawState.w3 || "-";
+
+  const remaining = (liveDrawState.spinningUntil || 0) - Date.now();
+  const bottle = $("drumBottle");
+  if (remaining > 0) {
+    bottle.classList.add("spinning");
+    $("liveDrawStatus").textContent = "● Spinning Live";
+    if (spinTimer) clearInterval(spinTimer);
+    spinTimer = setInterval(() => {
+      const poolTickets = tickets.filter((t) => t.poolId === liveDrawState.poolId);
+      const pick = poolTickets[Math.floor(Math.random() * poolTickets.length)];
+      $("drumDisplay").textContent = pick?.ticket || "T-000";
+    }, 90);
+    setTimeout(() => {
+      if (spinTimer) clearInterval(spinTimer);
+      bottle.classList.remove("spinning");
+      $("drumDisplay").textContent = liveDrawState.w1 || "T-001";
+      $("liveDrawStatus").textContent = "● Winner Out";
+      showCelebratePopup(`${liveDrawState.poolTitle || "ዕጣ"} — 1ኛ: ${liveDrawState.w1 || "-"}`);
+    }, remaining);
+  } else {
+    bottle.classList.remove("spinning");
+    $("drumDisplay").textContent = liveDrawState.w1 || "T-000";
+    $("liveDrawStatus").textContent = "● Ready";
+  }
+}
+
+function renderDrumBalls() {
+  const list = tickets.filter((t) => t.poolId === activePoolId).slice(0, 24);
+  $("drumTickets").innerHTML = list.map((t, i) => `<span class="drum-ball" style="--i:${i};">${t.ticket.replace("T-", "")}</span>`).join("");
+}
+
+function renderAlerts() {
+  const box = $("alertList");
+  if (!box) return;
+  if (!alerts.length) { box.innerHTML = `<p class="muted">ገና ማስታወቂያ የለም።</p>`; return; }
+  const sorted = [...alerts].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  box.innerHTML = sorted.map((a, idx) => `
+    <article class="winner-item">
+      <div class="card-head">
+        <strong>${a.poolTitle || "DS Draw Alert"} ${a.targetTicket ? `· ${a.targetTicket}` : ""}</strong>
+        <div class="row">
+          ${a.voiceUrl ? `<a class="btn btn-teal btn-sm" href="${a.voiceUrl}" target="_blank" rel="noopener">🎙️ Voice</a>` : ""}
+          <button type="button" class="btn btn-ghost btn-sm" onclick="replayAlertByIndex(${idx})">🔊 አሰማ</button>
+        </div>
+      </div>
+      <p>${a.am || ""}</p>
+      ${a.en ? `<small class="muted">${a.en}</small>` : ""}
+    </article>
+  `).join("");
+}
+
+window.replayAlertByIndex = (idx) => {
+  const sorted = [...alerts].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+  speakAlert(sorted[idx]);
+};
+
+function renderSettings() {
+  $("payTelebirr").textContent = settings.payment?.telebirr || "-";
+  $("payEbirr").textContent = settings.payment?.ebirr || "-";
+  $("payCbe").textContent = settings.payment?.cbe || "-";
+  $("cfgTelebirr").value = settings.payment?.telebirr || "";
+  $("cfgEbirr").value = settings.payment?.ebirr || "";
+  $("cfgCbe").value = settings.payment?.cbe || "";
+  $("cfgTg").value = settings.liveLinks?.telegram || "";
+  $("cfgTt").value = settings.liveLinks?.tiktok || "";
+  $("cfgYt").value = settings.liveLinks?.youtube || "";
+  const setL = (id, url) => { const a = $(id); const clean = (url || "").trim(); a.href = clean || "#"; a.classList.toggle("disabled", !clean); };
+  setL("linkTg", settings.liveLinks?.telegram);
+  setL("linkTt", settings.liveLinks?.tiktok);
+  setL("linkYt", settings.liveLinks?.youtube);
+}
+
+function renderPools() {
+  const box = $("poolChips");
+  box.innerHTML = "";
+  const sorted = [...pools].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  sorted.forEach((p) => {
+    const b = document.createElement("button");
+    b.className = "draw-chip" + (p.id === activePoolId ? " active" : "");
+    b.textContent = `${p.title} (${Number(p.price || 0).toLocaleString()} ብር)`;
+    b.addEventListener("click", () => {
+      activePoolId = p.id; selectedTicketIds = [];
+      renderPools(); renderTickets(); renderDrumBalls();
+    });
+    box.appendChild(b);
+  });
+
+  const pool = pools.find((p) => p.id === activePoolId);
+  if (!pool) return;
+  $("poolTitleView").textContent = pool.title;
+  $("livePoolLabel").textContent = pool.title;
+  $("stPrice").textContent = `${Number(pool.price || 0).toLocaleString()} ብር`;
+  $("stTotal").textContent = pool.totalTickets || 0;
+  $("prizeSummary").textContent = `1ኛ: ${Number(pool.prize1 || 0).toLocaleString()} · 2ኛ: ${Number(pool.prize2 || 0).toLocaleString()} · 3ኛ: ${Number(pool.prize3 || 0).toLocaleString()} ብር`;
+
+  $("adminPoolList").innerHTML = sorted.map((p) => `
+    <div class="pay-row">
+      <div><strong>${p.title}</strong> <small class="muted">(${p.totalTickets || 0} · ${Number(p.price || 0).toLocaleString()} ብር)</small> ${p.locked ? '<span class="badge b-verified">🔒 Locked</span>' : ""}</div>
+      <div class="row">
+        <button class="btn btn-ghost btn-sm" onclick="focusPool('${p.id}')">ክፈት</button>
+        <button class="btn btn-ghost btn-sm" onclick="selectEditPool('${p.id}')">${p.locked ? "View" : "Edit"}</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+window.focusPool = (id) => { activePoolId = id; selectedTicketIds = []; renderPools(); renderTickets(); renderDrumBalls(); };
+window.selectEditPool = (id) => {
+  const p = pools.find((x) => x.id === id);
+  if (!p) return;
+  activePoolId = p.id;
+  $("poolEditId").value = p.id; $("poolCategory").value = p.category || "ልዩ ዕጣ";
+  $("poolTitle").value = p.title; $("poolPrice").value = p.price; $("poolTotal").value = p.totalTickets;
+  $("poolP1").value = p.prize1; $("poolP2").value = p.prize2; $("poolP3").value = p.prize3;
+  const disabled = Boolean(p.locked);
+  ["poolCategory", "poolTitle", "poolPrice", "poolTotal", "poolP1", "poolP2", "poolP3", "btnSavePool"].forEach((k) => { $(k).disabled = disabled; });
+  $("poolLockNotice").textContent = disabled ? "🔒 Verified ክፍያ ስላለው መቀየር አይቻልም።" : "✏️ ማስተካከል ይቻላል።";
+  renderPools(); renderTickets();
+};
+
+function renderTickets() {
+  const list = tickets.filter((t) => t.poolId === activePoolId);
+  $("stPending").textContent = list.filter((t) => t.paymentStatus === "Pending Verification" || t.paymentStatus === "Awaiting Ref").length;
+  $("stVerified").textContent = list.filter((t) => t.paymentStatus === "Verified").length;
+
+  const selCodes = selectedTicketIds.map((id) => tickets.find((t) => t.id === id)?.ticket).filter(Boolean);
+  $("selectedTicketsLabel").textContent = selCodes.length ? `የተመረጡ ቲኬቶች (${selCodes.length}): ${selCodes.join(", ")}` : "የተመረጡ ቲኬቶች: ምንም";
+
+  const grid = $("ticketGrid");
+  grid.innerHTML = "";
+  list.forEach((t) => {
+    const b = document.createElement("button");
+    b.textContent = t.ticket;
+    b.className = "t-btn";
+    if (t.paymentStatus === "Verified") { b.classList.add("verified"); b.disabled = true; }
+    else if (t.status !== "Available") { b.classList.add("pending"); b.disabled = true; }
+    else {
+      if (selectedTicketIds.includes(t.id)) b.classList.add("selected");
+      b.addEventListener("click", () => {
+        if (selectedTicketIds.includes(t.id)) selectedTicketIds = selectedTicketIds.filter((x) => x !== t.id);
+        else selectedTicketIds.push(t.id);
+        renderTickets();
+      });
+    }
+    grid.appendChild(b);
+  });
+
+  $("queueBody").innerHTML = list.filter((t) => t.status !== "Available").map((t) => {
+    const overdue = t.status === "Held" && t.holdUntil && t.holdUntil < Date.now();
+    return `
+      <tr>
+        <td><strong>${t.ticket}</strong></td>
+        <td>${t.name || "-"}</td>
+        <td>${t.paymentStatus}</td>
+        <td><span class="badge ${t.paymentStatus === "Verified" ? "b-verified" : "b-pending"}">${overdue ? "Overdue (Hold)" : t.paymentStatus}</span></td>
+      </tr>
+    `;
+  }).join("");
+
+  renderAdminVerify();
+}
+
+function renderAdminVerify() {
+  if (!isAdmin) return;
+  const q = ($("adminSearch")?.value || "").trim().toLowerCase();
+  const list = tickets.filter((t) => t.poolId === activePoolId && (t.status !== "Available" || t.paymentStatus === "Pending Verification"));
+  const filtered = list.filter((t) => {
+    if (!q) return true;
+    const pay = payments.find((p) => p.id === t.id);
+    return `${t.ticket} ${t.name || ""} ${t.phone || ""} ${pay?.paymentRef || ""}`.toLowerCase().includes(q);
+  });
+
+  $("adminVerifyBody").innerHTML = filtered.map((t) => {
+    const pay = payments.find((p) => p.id === t.id);
+    const overdue = t.status === "Held" && t.holdUntil && t.holdUntil < Date.now();
+    return `
+      <tr>
+        <td><strong>${t.ticket}</strong></td>
+        <td>${t.name || "-"}</td>
+        <td>${t.phone || "-"} · ${pay ? `${pay.paymentMethod}: ${pay.paymentRef || "No Ref"}` : "-"}</td>
+        <td><span class="badge ${t.paymentStatus === "Verified" ? "b-verified" : "b-pending"}">${overdue ? "Overdue" : t.paymentStatus}</span></td>
+        <td class="row">
+          <button class="btn btn-teal btn-sm" onclick="verifyTicket('${t.id}','Verified')">Verify</button>
+          <button class="btn btn-danger btn-sm" onclick="verifyTicket('${t.id}','Release')">Release</button>
+          <button class="btn btn-ghost btn-sm" onclick="sendTicketReminder('${t.id}',1)">📣 1</button>
+          <button class="btn btn-ghost btn-sm" onclick="sendTicketReminder('${t.id}',2)">⚠️ 2</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderWinners() {
+  $("winnersList").innerHTML = winners.length ? [...winners].reverse().map((w) => `
+    <article class="winner-item">
+      <strong>${w.poolTitle}</strong> <span class="muted">${w.createdAt || ""}</span>
+      <div>🥇 1ኛ: <b>${w.w1 || "-"}</b> · 🥈 2ኛ: <b>${w.w2 || "-"}</b> · 🥉 3ኛ: <b>${w.w3 || "-"}</b></div>
+    </article>
+  `).join("") : `<p class="muted">ገና ውጤት አልወጣም።</p>`;
+}
+
 setInterval(() => {
-  if (!state.countdownEnd) return;
-  const rem = Math.max(0, Math.floor((state.countdownEnd - Date.now()) / 1000));
-  const m = String(Math.floor(rem / 60)).padStart(2, "0");
-  const s = String(rem % 60).padStart(2, "0");
-  $("countdownBadge").textContent = rem ? `${m}:${s}` : "ተጠናቋል";
+  const pool = pools.find((p) => p.id === activePoolId);
+  const badge = $("countdownBadge");
+  if (!pool?.countdownEndsAt) { badge.textContent = "ዝግጁ"; badge.className = "countdown"; return; }
+  const rem = pool.countdownEndsAt - Date.now();
+  if (rem <= 0) { badge.textContent = "00:00 — ወጣ!"; badge.className = "countdown danger"; return; }
+  const sec = Math.floor(rem / 1000);
+  badge.textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  badge.className = sec < 60 ? "countdown danger" : sec < 300 ? "countdown warn" : "countdown";
 }, 1000);
 
-$("modePill").textContent = fb.db ? "● Live Ready" : "● Local Mode";
-renderAll();
+initFirebase();
