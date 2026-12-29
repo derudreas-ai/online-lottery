@@ -173,23 +173,44 @@ function setClaimButtonHidden(hidden, receiptText = "") {
 }
 
 function fairPick(list) {
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
-  return list[arr[0] % list.length];
+  if (!list.length) return null;
+  const n = list.length;
+  const maxValid = Math.floor(0x100000000 / n) * n;
+  const buf = new Uint32Array(1);
+  let x = 0;
+  do {
+    crypto.getRandomValues(buf);
+    x = buf[0];
+  } while (x >= maxValid);
+  return list[x % n];
 }
 
-function renderHopperBalls(candidates, activeCode = "") {
+async function computeAuditHash(payload) {
+  if (!crypto?.subtle) return "";
+  const raw = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = await crypto.subtle.digest("SHA-256", raw);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+
+function renderHopperBalls(pool, activeCode = "") {
   const host = $("hopperBalls");
   if (!host) return;
-  const pool = candidates.slice(0, 14);
-  host.innerHTML = pool
-    .map((item, idx) => {
-      const code = typeof item === "string" ? item : item.ticket;
+  const total = Math.min(100, Math.max(15, Number(pool?.total) || 15));
+  const count = Math.min(24, total);
+  const codes = Array.from({ length: count }, (_, i) => {
+    const num = Math.floor((i * total) / count) + 1;
+    return `T-${String(Math.min(total, num)).padStart(3, "0")}`;
+  });
+  if (activeCode && !codes.includes(activeCode)) codes[0] = activeCode;
+
+  host.innerHTML = codes
+    .map((code, idx) => {
       const color = HOPPER_COLORS[idx % HOPPER_COLORS.length];
-      const left = 6 + ((idx * 17) % 82);
-      const top = 12 + ((idx * 29) % 68);
-      const pop = code === activeCode ? "scale(1.22)" : "scale(1)";
-      return `<span class="hopper-ball" style="left:${left}%;top:${top}%;background:${color};transform:${pop};">${code}</span>`;
+      const left = 4 + ((idx * 19) % 88);
+      const top = 8 + ((idx * 27) % 78);
+      const activeClass = code === activeCode ? "pop-active" : "";
+      const delay = `${(idx % 6) * 0.22}s`;
+      return `<span class="hopper-ball ${activeClass}" style="left:${left}%;top:${top}%;background:${color};animation-delay:${delay};">${code}</span>`;
     })
     .join("");
 }
@@ -203,7 +224,12 @@ function renderWinnersBoard(pool) {
 
   if ($("winnersList")) {
     const rows = [1, 2, 3]
-      .map((t) => w[`tier${t}`] ? `<div class="card"><strong>${t}ኛ ሽልማት:</strong> ${w[`tier${t}`].ticket} — ${privacyName(w[`tier${t}`].name)}</div>` : "")
+      .map((t) => {
+        const item = w[`tier${t}`];
+        if (!item) return "";
+        const proof = item.auditHash ? ` <small class="muted">(#${item.auditHash})</small>` : "";
+        return `<div class="card"><strong>${t}ኛ ሽልማት:</strong> ${item.ticket} — ${privacyName(item.name)}${proof}</div>`;
+      })
       .filter(Boolean);
     $("winnersList").innerHTML = rows.length ? rows.join("") : `<p class="muted">ገና አሸናፊ አልተመዘገበም።</p>`;
   }
@@ -217,6 +243,7 @@ function openWinnerModal(tier, prize, winner) {
     <div class="muted">${tier}ኛ ሽልማት (${Number(prize).toLocaleString()} ብር)</div>
     <div class="winner-code-big">${winner.ticket}</div>
     <div style="font-size:1.2rem;font-weight:800;">${privacyName(winner.name)}</div>
+    ${winner.auditHash ? `<small class="muted">Audit ID: #${winner.auditHash} · Pool: ${winner.eligibleCount ?? "-"}</small>` : ""}
     <button id="btnConfirmWinnerClose" type="button" class="btn btn-primary">እሺ አረጋግጥ</button>
   `;
   modal.hidden = false;
@@ -333,7 +360,7 @@ function renderAll() {
 
   renderTelegramPreview();
   renderWinnersBoard(pool);
-  renderHopperBalls(poolClaims.length ? poolClaims : Array.from({ length: 14 }, (_, i) => `T-${String(i + 1).padStart(3, "0")}`));
+  renderHopperBalls(pool);
   if (lastClaimReceipt) setClaimButtonHidden(true, lastClaimReceipt);
 }
 
@@ -384,11 +411,9 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   if (isDrawing) return;
   const pool = getActivePool();
   const poolClaims = state.claims.filter((c) => c.poolId === pool.id);
-  const fallbackPool = Array.from({ length: Math.min(100, Number(pool.total) || 15) }, (_, i) => ({
-    ticket: `T-${String(i + 1).padStart(3, "0")}`,
-    name: "ተሳታፊ"
-  }));
-  const sourceClaims = poolClaims.length ? poolClaims : fallbackPool;
+  const verifiedClaims = poolClaims.filter((c) => c.status === "verified");
+  const sourceClaims = verifiedClaims.length ? verifiedClaims : poolClaims;
+  if (!sourceClaims.length) return toast("ለዚህ ዕጣ የተቆረጠ/የተረጋገጠ ቲኬት የለም");
 
   const tier = Number($("drawTierSelect")?.value || 1);
   const seconds = 10;
@@ -400,7 +425,17 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   );
   const eligible = sourceClaims.filter((c) => !alreadyWon.has(c.ticket));
   const candidates = eligible.length ? eligible : sourceClaims;
-  const chosen = fairPick(candidates);
+
+  const chosenBase = fairPick(candidates);
+  const nonce = crypto.getRandomValues(new Uint32Array(1))[0];
+  const auditHash = await computeAuditHash({
+    poolId: pool.id,
+    tier,
+    tickets: candidates.map((c) => c.ticket).sort(),
+    winner: chosenBase.ticket,
+    nonce
+  });
+  const chosen = { ...chosenBase, auditHash, eligibleCount: candidates.length, drawnAt: Date.now() };
 
   isDrawing = true;
   const display = $("drumTicketDisplay");
@@ -419,10 +454,10 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
         display.textContent = sample.ticket;
         display.style.background = `linear-gradient(135deg, ${fairPick(HOPPER_COLORS)}, #0f172a)`;
       }
-      renderHopperBalls(candidates, sample.ticket);
+      renderHopperBalls(pool, sample.ticket);
       if (sub) {
         const phase = elapsed < 6 ? "ፈጣን መብላላት" : elapsed < 9 ? "ፍጥነት እየቀነሰ ነው" : "ውጤት እየተወሰነ ነው";
-        sub.textContent = `${phase}... ${Math.max(0, Math.ceil(seconds - elapsed))}s`;
+        sub.textContent = `${phase} (${candidates.length} ዕጩ)... ${Math.max(0, Math.ceil(seconds - elapsed))}s`;
       }
       if (elapsed >= seconds) return resolve();
       const delay = elapsed < 6 ? 90 : elapsed < 9 ? 180 : 320;
@@ -437,7 +472,7 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
     display.classList.add("won");
     display.textContent = chosen.ticket;
   }
-  renderHopperBalls(candidates, chosen.ticket);
+  renderHopperBalls(pool, chosen.ticket);
   if (sub) sub.textContent = `አሸናፊ ተረጋግጧል: ${chosen.ticket}`;
   if (status) status.textContent = "● Winner Selected";
 
@@ -517,12 +552,15 @@ $("btnSearchMyTickets")?.addEventListener("click", () => {
     : `<div class="muted">ምንም አልተገኘም</div>`;
 });
 
-$("btnSaveSettings")?.addEventListener("click", () => {
+$("btnSaveSettings")?.addEventListener("click", async () => {
   state.settings = {
     telebirr: $("cfgTelebirr").value.trim(), ebirr: $("cfgEbirr").value.trim(), cbe: $("cfgCbe").value.trim(),
     tg: $("cfgTg").value.trim(), tt: $("cfgTt").value.trim(), yt: $("cfgYt").value.trim()
   };
-  saveLocal(); renderAll(); toast("ተቀምጧል");
+  saveLocal();
+  if (state.isAdmin && fb.saveSettingsLive) await fb.saveSettingsLive(state.settings).catch(() => {});
+  renderAll();
+  toast("ተቀምጧል");
 });
 
 $("btnSendScarcityAlert")?.addEventListener("click", async () => {
