@@ -131,25 +131,23 @@
     <section id="livePane" class="pane">
       <div class="card">
         <div class="card-head">
-          <h2>🎡 Live Draw Drum — <span id="livePoolLabel">10000</span></h2>
+          <h2>🎡 Live Draw Hopper (10s) — <span id="livePoolLabel">10000</span></h2>
           <span id="liveDrawStatus" class="pill">● Ready</span>
         </div>
 
-        <div class="drum-stage">
+        <div class="hopper-stage">
+          <div id="hopperBalls" class="hopper-balls" aria-hidden="true"></div>
           <div id="drumTicketDisplay" class="drum-ticket">T-000</div>
-          <small id="drumSubtitle" class="muted">የተቆረጡ ቲኬቶች እየተጠበቁ ነው...</small>
+          <small id="drumSubtitle" class="muted">10 ሰከንድ በቀለም እየተብላላ ይወጣል...</small>
+
           <div class="drum-controls">
             <select id="drawTierSelect" aria-label="ሽልማት ደረጃ">
               <option value="1">🥇 1ኛ ሽልማት (10,000)</option>
               <option value="2">🥈 2ኛ ሽልማት (2,000)</option>
               <option value="3">🥉 3ኛ ሽልማት (1,000)</option>
             </select>
-            <select id="drawDurationSelect" aria-label="የሽክርክሪት ጊዜ">
-              <option value="10">10 ሰከንድ</option>
-              <option value="15" selected>15 ሰከንድ</option>
-              <option value="20">20 ሰከንድ</option>
-            </select>
-            <button id="btnStartLiveDraw" type="button" class="btn btn-gold">🎡 Live Draw አስጀምር</button>
+            <input type="hidden" id="drawDurationSelect" value="10" />
+            <button id="btnStartLiveDraw" type="button" class="btn btn-gold">🎡 10s Live Draw አስጀምር</button>
           </div>
         </div>
 
