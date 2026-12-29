@@ -25,11 +25,16 @@ const defaultState = {
 
 let state = loadLocalState();
 let soundEnabled = true;
+let lastClaimReceipt = "";
 
 function loadLocalState() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    return { ...defaultState, ...(raw || {}), settings: { ...defaultState.settings, ...(raw?.settings || {}) } };
+    return {
+      ...defaultState,
+      ...(raw || {}),
+      settings: { ...defaultState.settings, ...(raw?.settings || {}) }
+    };
   } catch {
     return structuredClone(defaultState);
   }
@@ -62,6 +67,35 @@ function switchPane(paneId) {
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
 }
 
+function ensureClaimReceiptNode() {
+  const claimBtn = $("btnQuickClaim");
+  if (!claimBtn || !claimBtn.parentElement) return null;
+  let note = $("claimReceiptNote");
+  if (!note) {
+    note = document.createElement("div");
+    note.id = "claimReceiptNote";
+    note.className = "claim-receipt";
+    note.hidden = true;
+    claimBtn.insertAdjacentElement("afterend", note);
+  }
+  return note;
+}
+
+function setClaimButtonHidden(hidden, receiptText = "") {
+  const claimBtn = $("btnQuickClaim");
+  const note = ensureClaimReceiptNode();
+  if (claimBtn) claimBtn.hidden = hidden;
+  if (note) {
+    if (hidden && receiptText) {
+      note.textContent = receiptText;
+      note.hidden = false;
+    } else if (!hidden) {
+      note.textContent = "";
+      note.hidden = true;
+    }
+  }
+}
+
 async function runSaveAction({ btn, closeModalId, resetSelector, saveFn, onSuccess }) {
   if (!btn || btn.disabled) return;
   const originalText = btn.textContent;
@@ -71,9 +105,11 @@ async function runSaveAction({ btn, closeModalId, resetSelector, saveFn, onSucce
   try {
     const result = await saveFn();
     if (resetSelector) {
-      document.querySelectorAll(`${resetSelector} input:not([type="hidden"]), ${resetSelector} textarea`).forEach((input) => {
-        input.value = "";
-      });
+      document
+        .querySelectorAll(`${resetSelector} input:not([type="hidden"]), ${resetSelector} textarea`)
+        .forEach((input) => {
+          input.value = "";
+        });
       if (resetSelector === "[data-pool-form]" && $("poolEditId")) {
         $("poolEditId").value = "";
       }
@@ -128,13 +164,18 @@ function renderPoolsAndTickets() {
   const pool = getActivePool();
 
   chips.innerHTML = state.pools
-    .map((p) => `<button type="button" class="chip ${pool && p.id === pool.id ? "active" : ""}" data-pool-id="${p.id}">${p.category} · ${p.title}</button>`)
+    .map(
+      (p) =>
+        `<button type="button" class="chip ${pool && p.id === pool.id ? "active" : ""}" data-pool-id="${p.id}">${p.category} · ${p.title}</button>`
+    )
     .join("");
 
   chips.querySelectorAll("[data-pool-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activePoolId = btn.dataset.poolId;
       state.selectedTickets = [];
+      lastClaimReceipt = "";
+      setClaimButtonHidden(false);
       saveLocalState();
       renderAll();
     });
@@ -186,6 +227,10 @@ function renderPoolsAndTickets() {
       } else {
         state.selectedTickets.push(code);
       }
+      if (state.selectedTickets.length > 0) {
+        lastClaimReceipt = "";
+        setClaimButtonHidden(false);
+      }
       renderPoolsAndTickets();
     });
     grid.appendChild(btn);
@@ -194,6 +239,10 @@ function renderPoolsAndTickets() {
   $("queueBody").innerHTML = poolClaims
     .map((c) => `<tr><td>${c.ticket}</td><td>${c.name}</td><td>${c.method}</td><td>${c.status}</td></tr>`)
     .join("");
+
+  if (lastClaimReceipt) {
+    setClaimButtonHidden(true, lastClaimReceipt);
+  }
 
   renderAdminPools();
   renderAdminVerify(pool.id);
@@ -204,11 +253,17 @@ function renderAdminPools() {
   const host = $("adminPoolList");
   if (!host) return;
   host.innerHTML = state.pools
-    .map((p) => `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span>${p.title} (${p.total})</span><button type="button" class="btn btn-ghost btn-sm" data-select-pool="${p.id}">ምረጥ</button></div>`)
+    .map(
+      (p) =>
+        `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span>${p.title} (${p.total})</span><button type="button" class="btn btn-ghost btn-sm" data-select-pool="${p.id}">ምረጥ</button></div>`
+    )
     .join("");
   host.querySelectorAll("[data-select-pool]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activePoolId = btn.dataset.selectPool;
+      state.selectedTickets = [];
+      lastClaimReceipt = "";
+      setClaimButtonHidden(false);
       saveLocalState();
       renderAll();
     });
@@ -310,7 +365,7 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
   });
 });
 
-// Participant claim / hold
+// Participant claim / hold (auto-hides #btnQuickClaim on success)
 $("btnQuickClaim").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -326,8 +381,9 @@ $("btnQuickClaim").addEventListener("click", (e) => {
       const method = $("pMethod").value;
       const ref = $("pRef").value.trim();
       const status = ref ? "pending" : "held";
+      const tickets = [...state.selectedTickets];
 
-      for (const ticket of state.selectedTickets) {
+      for (const ticket of tickets) {
         state.claims.push({
           id: `${pool.id}-${ticket}-${Date.now()}`,
           poolId: pool.id,
@@ -341,9 +397,13 @@ $("btnQuickClaim").addEventListener("click", (e) => {
       }
       state.selectedTickets = [];
       saveLocalState();
+      return { tickets, status, name };
     },
-    onSuccess: () => {
+    onSuccess: ({ tickets, status }) => {
+      const label = status === "held" ? "ተይዘዋል (Hold)" : "ተልከዋል (Pending)";
+      lastClaimReceipt = `✅ ${tickets.join(", ")} ${label}። አዲስ ቲኬት ለመምረጥ Grid ላይ ይጫኑ።`;
       renderPoolsAndTickets();
+      setClaimButtonHidden(true, lastClaimReceipt);
       toast("ቲኬቶች ተይዘዋል / ተልከዋል", "success");
     }
   });
@@ -351,6 +411,8 @@ $("btnQuickClaim").addEventListener("click", (e) => {
 
 $("btnClearSelection").addEventListener("click", () => {
   state.selectedTickets = [];
+  lastClaimReceipt = "";
+  setClaimButtonHidden(false);
   renderPoolsAndTickets();
 });
 
@@ -362,7 +424,7 @@ $("btnSearchMyTickets").addEventListener("click", () => {
     : `<div class="muted">ምንም ቲኬት አልተገኘም</div>`;
 });
 
-// Admin save settings (auto-updates public payment numbers & live links)
+// Admin save settings
 $("btnSaveSettings").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -384,7 +446,7 @@ $("btnSaveSettings").addEventListener("click", (e) => {
   });
 });
 
-// Admin save pool (resets form & selects new pool)
+// Admin save pool
 $("btnSavePool").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -421,7 +483,7 @@ $("btnSavePool").addEventListener("click", (e) => {
 });
 
 $("btnClearPoolForm").addEventListener("click", () => {
-  document.querySelectorAll('[data-pool-form] input').forEach((i) => {
+  document.querySelectorAll("[data-pool-form] input").forEach((i) => {
     i.value = "";
   });
 });
@@ -432,7 +494,7 @@ $("btnStart5Min").addEventListener("click", () => {
   toast("5 ደቂቃ ቆጠራ ተጀምሯል", "info");
 });
 
-// Publish winners (auto-updates live & winners panes)
+// Publish winners
 $("btnPublishWinners").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -458,7 +520,7 @@ $("btnPublishWinners").addEventListener("click", (e) => {
   });
 });
 
-// Alerts (resets inputs & closes alert modal if open)
+// Alerts
 function sendAlert(isScarcity, btn) {
   runSaveAction({
     btn,
@@ -543,7 +605,10 @@ $("btnSpeakLatestAlert").addEventListener("click", () => {
 });
 
 $("btnExportCsv").addEventListener("click", () => {
-  const lines = ["ticket,name,phone,method,ref,status", ...state.claims.map((c) => [c.ticket, c.name, c.phone, c.method, c.ref, c.status].join(","))];
+  const lines = [
+    "ticket,name,phone,method,ref,status",
+    ...state.claims.map((c) => [c.ticket, c.name, c.phone, c.method, c.ref, c.status].join(","))
+  ];
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
