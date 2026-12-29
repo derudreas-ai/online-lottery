@@ -2,13 +2,6 @@ import * as fb from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = "ds_draw_state_v1";
-const LEGACY_KEYS = [
-  STORAGE_KEY,
-  "ds_draw_state",
-  "ds_draw_v1",
-  "dsDrawState",
-  "DS_DRAW_STATE"
-];
 
 const defaultState = {
   settings: {
@@ -32,104 +25,18 @@ const defaultState = {
 
 let state = loadLocalState();
 let soundEnabled = true;
-let lastClaimReceipt = "";
-
-function dedupByKey(items, keyFn) {
-  const map = new Map();
-  items.forEach((item, idx) => {
-    if (!item || typeof item !== "object") return;
-    const key = keyFn(item, idx);
-    if (!map.has(key)) map.set(key, item);
-  });
-  return [...map.values()];
-}
-
-function recoverLegacyLocalData() {
-  const merged = {
-    settings: {},
-    pools: [],
-    claims: [],
-    alerts: [],
-    winnersByPool: {},
-    activePoolId: null,
-    countdownEnd: null,
-    isAdmin: false,
-    adminEmail: ""
-  };
-
-  for (const key of LEGACY_KEYS) {
-    try {
-      const raw = JSON.parse(localStorage.getItem(key) || "null");
-      if (!raw || typeof raw !== "object") continue;
-      merged.settings = { ...merged.settings, ...(raw.settings || {}) };
-      merged.winnersByPool = { ...merged.winnersByPool, ...(raw.winnersByPool || {}) };
-      if (Array.isArray(raw.pools)) merged.pools.push(...raw.pools);
-      if (Array.isArray(raw.claims)) merged.claims.push(...raw.claims);
-      if (Array.isArray(raw.alerts)) merged.alerts.push(...raw.alerts);
-      if (raw.activePoolId && !merged.activePoolId) merged.activePoolId = raw.activePoolId;
-      if (raw.countdownEnd && !merged.countdownEnd) merged.countdownEnd = raw.countdownEnd;
-      if (raw.isAdmin) {
-        merged.isAdmin = true;
-        merged.adminEmail = raw.adminEmail || merged.adminEmail;
-      }
-    } catch {
-      // Skip malformed legacy entries without throwing
-    }
-  }
-
-  merged.pools = dedupByKey(merged.pools, (p, idx) => p.id || `pool-${idx}`);
-  merged.claims = dedupByKey(
-    merged.claims,
-    (c, idx) => `${c.poolId || "default"}::${c.ticket || idx}`
-  );
-  merged.alerts = dedupByKey(merged.alerts, (a, idx) => a.id || `alert-${idx}`);
-  return merged;
-}
 
 function loadLocalState() {
   try {
-    const recovered = recoverLegacyLocalData();
-    const next = {
-      ...defaultState,
-      ...recovered,
-      settings: { ...defaultState.settings, ...recovered.settings },
-      selectedTickets: []
-    };
-    if (!next.activePoolId && next.pools.length) {
-      next.activePoolId = next.pools[0].id;
-    }
-    return next;
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+    return { ...defaultState, ...(raw || {}), settings: { ...defaultState.settings, ...(raw?.settings || {}) } };
   } catch {
     return structuredClone(defaultState);
   }
 }
 
 function saveLocalState() {
-  const existing = recoverLegacyLocalData();
-  const safeState = {
-    ...state,
-    pools: dedupByKey(
-      [...existing.pools, ...state.pools],
-      (p, idx) => p.id || `pool-${idx}`
-    ),
-    claims: dedupByKey(
-      [...existing.claims, ...state.claims],
-      (c, idx) => `${c.poolId || "default"}::${c.ticket || idx}`
-    ),
-    alerts: dedupByKey(
-      [...existing.alerts, ...state.alerts],
-      (a, idx) => a.id || `alert-${idx}`
-    ),
-    winnersByPool: { ...existing.winnersByPool, ...state.winnersByPool }
-  };
-  state = {
-    ...state,
-    pools: safeState.pools,
-    claims: safeState.claims,
-    alerts: safeState.alerts,
-    winnersByPool: safeState.winnersByPool
-  };
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(safeState));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
 function toast(msg, type = "info") {
@@ -155,35 +62,6 @@ function switchPane(paneId) {
   document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
 }
 
-function ensureClaimReceiptNode() {
-  const claimBtn = $("btnQuickClaim");
-  if (!claimBtn || !claimBtn.parentElement) return null;
-  let note = $("claimReceiptNote");
-  if (!note) {
-    note = document.createElement("div");
-    note.id = "claimReceiptNote";
-    note.className = "claim-receipt";
-    note.hidden = true;
-    claimBtn.insertAdjacentElement("afterend", note);
-  }
-  return note;
-}
-
-function setClaimButtonHidden(hidden, receiptText = "") {
-  const claimBtn = $("btnQuickClaim");
-  const note = ensureClaimReceiptNode();
-  if (claimBtn) claimBtn.hidden = hidden;
-  if (note) {
-    if (hidden && receiptText) {
-      note.textContent = receiptText;
-      note.hidden = false;
-    } else if (!hidden) {
-      note.textContent = "";
-      note.hidden = true;
-    }
-  }
-}
-
 async function runSaveAction({ btn, closeModalId, resetSelector, saveFn, onSuccess }) {
   if (!btn || btn.disabled) return;
   const originalText = btn.textContent;
@@ -193,11 +71,9 @@ async function runSaveAction({ btn, closeModalId, resetSelector, saveFn, onSucce
   try {
     const result = await saveFn();
     if (resetSelector) {
-      document
-        .querySelectorAll(`${resetSelector} input:not([type="hidden"]), ${resetSelector} textarea`)
-        .forEach((input) => {
-          input.value = "";
-        });
+      document.querySelectorAll(`${resetSelector} input:not([type="hidden"]), ${resetSelector} textarea`).forEach((input) => {
+        input.value = "";
+      });
       if (resetSelector === "[data-pool-form]" && $("poolEditId")) {
         $("poolEditId").value = "";
       }
@@ -252,18 +128,13 @@ function renderPoolsAndTickets() {
   const pool = getActivePool();
 
   chips.innerHTML = state.pools
-    .map(
-      (p) =>
-        `<button type="button" class="chip ${pool && p.id === pool.id ? "active" : ""}" data-pool-id="${p.id}">${p.category} · ${p.title}</button>`
-    )
+    .map((p) => `<button type="button" class="chip ${pool && p.id === pool.id ? "active" : ""}" data-pool-id="${p.id}">${p.category} · ${p.title}</button>`)
     .join("");
 
   chips.querySelectorAll("[data-pool-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activePoolId = btn.dataset.poolId;
       state.selectedTickets = [];
-      lastClaimReceipt = "";
-      setClaimButtonHidden(false);
       saveLocalState();
       renderAll();
     });
@@ -315,10 +186,6 @@ function renderPoolsAndTickets() {
       } else {
         state.selectedTickets.push(code);
       }
-      if (state.selectedTickets.length > 0) {
-        lastClaimReceipt = "";
-        setClaimButtonHidden(false);
-      }
       renderPoolsAndTickets();
     });
     grid.appendChild(btn);
@@ -327,10 +194,6 @@ function renderPoolsAndTickets() {
   $("queueBody").innerHTML = poolClaims
     .map((c) => `<tr><td>${c.ticket}</td><td>${c.name}</td><td>${c.method}</td><td>${c.status}</td></tr>`)
     .join("");
-
-  if (lastClaimReceipt) {
-    setClaimButtonHidden(true, lastClaimReceipt);
-  }
 
   renderAdminPools();
   renderAdminVerify(pool.id);
@@ -341,17 +204,11 @@ function renderAdminPools() {
   const host = $("adminPoolList");
   if (!host) return;
   host.innerHTML = state.pools
-    .map(
-      (p) =>
-        `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span>${p.title} (${p.total})</span><button type="button" class="btn btn-ghost btn-sm" data-select-pool="${p.id}">ምረጥ</button></div>`
-    )
+    .map((p) => `<div class="row" style="justify-content:space-between;margin-bottom:6px;"><span>${p.title} (${p.total})</span><button type="button" class="btn btn-ghost btn-sm" data-select-pool="${p.id}">ምረጥ</button></div>`)
     .join("");
   host.querySelectorAll("[data-select-pool]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activePoolId = btn.dataset.selectPool;
-      state.selectedTickets = [];
-      lastClaimReceipt = "";
-      setClaimButtonHidden(false);
       saveLocalState();
       renderAll();
     });
@@ -438,10 +295,12 @@ function speakAlert(text, lang = "am") {
   window.speechSynthesis.speak(utter);
 }
 
+// Tabs
 document.querySelectorAll(".tab").forEach((tab) => {
   tab.addEventListener("click", () => switchPane(tab.dataset.pane));
 });
 
+// Copy buttons
 document.querySelectorAll("[data-copy]").forEach((btn) => {
   btn.addEventListener("click", async () => {
     const val = $(btn.dataset.copy)?.textContent || "";
@@ -451,6 +310,7 @@ document.querySelectorAll("[data-copy]").forEach((btn) => {
   });
 });
 
+// Participant claim / hold
 $("btnQuickClaim").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -466,13 +326,8 @@ $("btnQuickClaim").addEventListener("click", (e) => {
       const method = $("pMethod").value;
       const ref = $("pRef").value.trim();
       const status = ref ? "pending" : "held";
-      const tickets = [...state.selectedTickets];
-      const existingTickets = new Set(
-        state.claims.filter((c) => c.poolId === pool.id).map((c) => c.ticket)
-      );
 
-      for (const ticket of tickets) {
-        if (existingTickets.has(ticket)) continue;
+      for (const ticket of state.selectedTickets) {
         state.claims.push({
           id: `${pool.id}-${ticket}-${Date.now()}`,
           poolId: pool.id,
@@ -486,13 +341,9 @@ $("btnQuickClaim").addEventListener("click", (e) => {
       }
       state.selectedTickets = [];
       saveLocalState();
-      return { tickets, status, name };
     },
-    onSuccess: ({ tickets, status }) => {
-      const label = status === "held" ? "ተይዘዋል (Hold)" : "ተልከዋል (Pending)";
-      lastClaimReceipt = `✅ ${tickets.join(", ")} ${label}። አዲስ ቲኬት ለመምረጥ Grid ላይ ይጫኑ።`;
+    onSuccess: () => {
       renderPoolsAndTickets();
-      setClaimButtonHidden(true, lastClaimReceipt);
       toast("ቲኬቶች ተይዘዋል / ተልከዋል", "success");
     }
   });
@@ -500,8 +351,6 @@ $("btnQuickClaim").addEventListener("click", (e) => {
 
 $("btnClearSelection").addEventListener("click", () => {
   state.selectedTickets = [];
-  lastClaimReceipt = "";
-  setClaimButtonHidden(false);
   renderPoolsAndTickets();
 });
 
@@ -513,6 +362,7 @@ $("btnSearchMyTickets").addEventListener("click", () => {
     : `<div class="muted">ምንም ቲኬት አልተገኘም</div>`;
 });
 
+// Admin save settings (auto-updates public payment numbers & live links)
 $("btnSaveSettings").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -534,6 +384,7 @@ $("btnSaveSettings").addEventListener("click", (e) => {
   });
 });
 
+// Admin save pool (resets form & selects new pool)
 $("btnSavePool").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -570,7 +421,7 @@ $("btnSavePool").addEventListener("click", (e) => {
 });
 
 $("btnClearPoolForm").addEventListener("click", () => {
-  document.querySelectorAll("[data-pool-form] input").forEach((i) => {
+  document.querySelectorAll('[data-pool-form] input').forEach((i) => {
     i.value = "";
   });
 });
@@ -581,6 +432,7 @@ $("btnStart5Min").addEventListener("click", () => {
   toast("5 ደቂቃ ቆጠራ ተጀምሯል", "info");
 });
 
+// Publish winners (auto-updates live & winners panes)
 $("btnPublishWinners").addEventListener("click", (e) => {
   runSaveAction({
     btn: e.currentTarget,
@@ -606,6 +458,7 @@ $("btnPublishWinners").addEventListener("click", (e) => {
   });
 });
 
+// Alerts (resets inputs & closes alert modal if open)
 function sendAlert(isScarcity, btn) {
   runSaveAction({
     btn,
@@ -636,6 +489,7 @@ function sendAlert(isScarcity, btn) {
 $("btnSendScarcityAlert").addEventListener("click", (e) => sendAlert(true, e.currentTarget));
 $("btnSendCustomAlert").addEventListener("click", (e) => sendAlert(false, e.currentTarget));
 
+// Modals open/close
 $("btnOpenAdminLogin").addEventListener("click", () => setModalOpen("adminModal", true));
 $("btnCloseModal").addEventListener("click", () => setModalOpen("adminModal", false));
 $("btnNotif").addEventListener("click", () => setModalOpen("alertModal", true));
@@ -689,10 +543,7 @@ $("btnSpeakLatestAlert").addEventListener("click", () => {
 });
 
 $("btnExportCsv").addEventListener("click", () => {
-  const lines = [
-    "ticket,name,phone,method,ref,status",
-    ...state.claims.map((c) => [c.ticket, c.name, c.phone, c.method, c.ref, c.status].join(","))
-  ];
+  const lines = ["ticket,name,phone,method,ref,status", ...state.claims.map((c) => [c.ticket, c.name, c.phone, c.method, c.ref, c.status].join(","))];
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -715,6 +566,7 @@ $("adminSearch").addEventListener("input", () => {
   renderAdminVerify(pool?.id);
 });
 
+// Countdown ticker
 setInterval(() => {
   if (!state.countdownEnd) return;
   const rem = Math.max(0, Math.floor((state.countdownEnd - Date.now()) / 1000));
