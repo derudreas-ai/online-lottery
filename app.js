@@ -26,6 +26,13 @@ const HOPPER_COLORS = [
   "#7c3aed", "#ea580c", "#16a34a", "#0284c7"
 ];
 
+function cloneObj(obj) {
+  try {
+    if (typeof structuredClone === "function") return structuredClone(obj);
+  } catch {}
+  return JSON.parse(JSON.stringify(obj));
+}
+
 const defaultState = {
   settings: { telebirr: "0938666679", ebirr: "0938666679", cbe: "1000645425287", tg: "", tt: "", yt: "" },
   pools: [POOL_10000],
@@ -61,7 +68,7 @@ function maskSecret(val = "") {
 function loadState() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-    if (!raw) return structuredClone(defaultState);
+    if (!raw) return cloneObj(defaultState);
     const claimsMap = new Map();
     [...SEED_CLAIMS, ...(raw.claims || [])].forEach((c) => {
       const code = normCode(c.ticket);
@@ -71,7 +78,7 @@ function loadState() {
       p.id === POOL_10000.id ? { ...POOL_10000, ...p, total: Math.max(15, Number(p.total) || 15) } : p
     );
     return {
-      ...defaultState,
+      ...cloneObj(defaultState),
       ...raw,
       settings: { ...defaultState.settings, ...(raw.settings || {}) },
       pools,
@@ -79,7 +86,7 @@ function loadState() {
       selectedTickets: []
     };
   } catch {
-    return structuredClone(defaultState);
+    return cloneObj(defaultState);
   }
 }
 
@@ -90,12 +97,14 @@ let isDrawing = false;
 let countdownAlertedFor = 0;
 
 function saveLocal() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, selectedTickets: [] }));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, selectedTickets: [] }));
+  } catch {}
 }
 
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme || "light");
-  localStorage.setItem(THEME_KEY, theme || "light");
+  try { localStorage.setItem(THEME_KEY, theme || "light"); } catch {}
   if ($("themeSelect")) $("themeSelect").value = theme || "light";
 }
 
@@ -114,6 +123,11 @@ function setModePill(mode, detail = "") {
   if (!pill) return;
   pill.textContent = mode === "live" ? "● Live Sync" : mode === "error" ? "● Sync Error" : "● Local Mode";
   pill.title = detail || mode;
+}
+
+function switchTab(paneId) {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x.dataset.pane === paneId));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === paneId));
 }
 
 function getActivePool() {
@@ -368,47 +382,139 @@ function renderAll() {
   if (lastClaimReceipt) setClaimButtonHidden(true, lastClaimReceipt);
 }
 
-document.querySelectorAll("[data-preset]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const val = Number(btn.dataset.preset);
-    if ($("poolPriceInput")) $("poolPriceInput").value = String(val);
-    if ($("poolTitleInput")) $("poolTitleInput").value = `POOL-${val}`;
-    if (val === 1000) {
-      $("poolTotalInput").value = "15";
-      $("poolP1Input").value = "10000"; $("poolP2Input").value = "2000"; $("poolP3Input").value = "1000";
-    } else if (val === 200) {
-      $("poolTotalInput").value = "30";
-      $("poolP1Input").value = "3000"; $("poolP2Input").value = "1000"; $("poolP3Input").value = "500";
-    } else {
-      $("poolTotalInput").value = "50";
-      $("poolP1Input").value = "2000"; $("poolP2Input").value = "700"; $("poolP3Input").value = "300";
-    }
+// Delegated tab & modal handlers so UI always responds even if a Firebase call fails
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest(".tab");
+  if (tab?.dataset?.pane) switchTab(tab.dataset.pane);
+});
+
+$("btnOpenAdminLogin")?.addEventListener("click", () => {
+  if ($("adminModal")) $("adminModal").hidden = false;
+});
+$("btnCloseModal")?.addEventListener("click", () => {
+  if ($("adminModal")) $("adminModal").hidden = true;
+});
+$("btnNotif")?.addEventListener("click", () => {
+  if ($("alertList")) {
+    $("alertList").innerHTML = state.alerts.slice().reverse().map((a) => `<div class="card"><strong>${a.am}</strong><div class="tg-preview">${a.post || ""}</div></div>`).join("");
+  }
+  if ($("alertModal")) $("alertModal").hidden = false;
+});
+$("btnCloseAlertModal")?.addEventListener("click", () => {
+  if ($("alertModal")) $("alertModal").hidden = true;
+});
+$("btnCloseWinnerModal")?.addEventListener("click", () => {
+  if ($("winnerModal")) $("winnerModal").hidden = true;
+});
+
+$("themeSelect")?.addEventListener("change", (e) => applyTheme(e.target.value));
+
+document.querySelectorAll("[data-copy-secret]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const raw = state.settings[btn.dataset.copySecret] || "";
+    if (!raw) return;
+    await navigator.clipboard?.writeText(raw).catch(() => {});
+    toast(`${btn.dataset.copySecret.toUpperCase()} ሙሉ ቁጥር ተቀድቷል`);
   });
 });
 
-$("btnCreatePool")?.addEventListener("click", async () => {
-  if (!state.isAdmin) return toast("Admin ሆነው ይግቡ");
-  const category = ($("poolCatInput")?.value || "ልዩ ዕጣ").trim();
-  const title = ($("poolTitleInput")?.value || "").trim();
-  const price = Math.max(1, Number($("poolPriceInput")?.value) || 200);
-  const total = Math.min(500, Math.max(1, Number($("poolTotalInput")?.value) || 15));
-  const p1 = Number($("poolP1Input")?.value) || price * 10;
-  const p2 = Number($("poolP2Input")?.value) || price * 2;
-  const p3 = Number($("poolP3Input")?.value) || price;
-  if (!title) return toast("የዕጣ ስም/ኮድ ያስገቡ");
+$("btnQuickClaim")?.addEventListener("click", async () => {
+  const pool = getActivePool();
+  if (!state.selectedTickets.length) return toast("ቢያንስ አንድ ቲኬት ይምረጡ");
+  const name = $("pName").value.trim();
+  const phone = $("pPhone").value.trim();
+  if (!name || !phone) return toast("ስም እና ስልክ ያስገቡ");
+  const method = $("pMethod").value;
+  const ref = $("pRef").value.trim();
+  const tickets = [...state.selectedTickets];
 
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || Date.now();
-  const pool = { id: `pool-${slug}-${Date.now().toString().slice(-4)}`, category, title, price, total, p1, p2, p3 };
-
-  state.pools.push(pool);
-  state.activePoolId = pool.id;
-  state.selectedTickets = [];
-  saveLocal();
-  if (fb.createPoolAndTicketsLive) {
-    await fb.createPoolAndTicketsLive(pool).catch((e) => toast(e?.message || "Firestore pool error"));
+  for (const ticket of tickets) {
+    const id = `${pool.id}_${ticket}`;
+    state.claims.push({ id, poolId: pool.id, ticket, name, phone, method, status: "pending" });
+    if (fb.claimTicketLive) await fb.claimTicketLive({ ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
   }
+
+  state.selectedTickets = [];
+  $("pName").value = ""; $("pPhone").value = ""; $("pRef").value = "";
+  saveLocal();
+  lastClaimReceipt = `✅ ${tickets.join(", ")} ተመዝግበዋል — አድሚኑ ክፍያ ሲያረጋግጥ ይጸድቃል።`;
+  setClaimButtonHidden(true, lastClaimReceipt);
+  state.countdownEnd = Date.now() + 5 * 60 * 1000;
   renderAll();
-  toast(`${title} (${total} ቲኬቶች) ተፈጥሯል`);
+});
+
+$("btnClearSelection")?.addEventListener("click", () => {
+  state.selectedTickets = []; lastClaimReceipt = ""; setClaimButtonHidden(false); renderAll();
+});
+
+$("btnSearchMyTickets")?.addEventListener("click", () => {
+  const q = $("myPhoneSearch").value.trim();
+  const hits = state.claims.filter((c) => q && (c.phone || "").includes(q));
+  $("myTicketsResult").innerHTML = hits.length
+    ? hits.map((h) => `<div class="muted">${h.ticket} · ${privacyName(h.name)} · ${h.status}</div>`).join("")
+    : `<div class="muted">ምንም አልተገኘም</div>`;
+});
+
+$("btnSaveSettings")?.addEventListener("click", async () => {
+  state.settings = {
+    telebirr: $("cfgTelebirr").value.trim(), ebirr: $("cfgEbirr").value.trim(), cbe: $("cfgCbe").value.trim(),
+    tg: $("cfgTg").value.trim(), tt: $("cfgTt").value.trim(), yt: $("cfgYt").value.trim()
+  };
+  saveLocal();
+  if (state.isAdmin && fb.saveSettingsLive) await fb.saveSettingsLive(state.settings).catch(() => {});
+  renderAll();
+  toast("ተቀምጧል");
+});
+
+$("btnSendScarcityAlert")?.addEventListener("click", async () => {
+  const pool = getActivePool();
+  const msg = $("alertAmInput").value.trim() || `${getRemainingTickets(pool).length} ቲኬቶች ብቻ ቀርተዋል!`;
+  state.alerts.push({ id: Date.now(), am: msg, post: buildVerticalTelegramPost(pool, msg) });
+  saveLocal();
+  if (state.isAdmin && fb.saveAlertsMeta) await fb.saveAlertsMeta(state.alerts).catch(() => {});
+  if (soundEnabled && "speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(msg); u.lang = "am-ET"; speechSynthesis.speak(u);
+  }
+  renderAll(); toast("Alert & Telegram post ተዘጋጅቷል");
+});
+
+$("btnCopyTelegramPost")?.addEventListener("click", async () => {
+  const post = buildVerticalTelegramPost(getActivePool(), $("alertAmInput").value.trim());
+  await navigator.clipboard?.writeText(post).catch(() => {});
+  toast("Telegram vertical post ተቀድቷል");
+});
+
+$("adminLoginForm")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("adminLoginError").textContent = "";
+  try {
+    const email = $("adminEmailInput").value.trim();
+    await fb.loginAdmin(email, $("adminPasswordInput").value);
+    state.isAdmin = true; state.adminEmail = email; saveLocal();
+    $("adminModal").hidden = true; renderAll(); toast("Admin ገብቷል");
+  } catch (err) { $("adminLoginError").textContent = err?.message || "መግባት አልተቻለም"; }
+});
+
+$("btnResetPassword")?.addEventListener("click", async () => {
+  try { await fb.resetAdminPassword($("adminEmailInput").value.trim() || "derudreams@gmail.com"); toast("Reset email ተልኳል"); }
+  catch (err) { toast(err?.message || "Reset መላክ አልተቻለም"); }
+});
+
+$("btnAdminLogout")?.addEventListener("click", async () => {
+  await fb.logoutAdmin().catch(() => {});
+  state.isAdmin = false; state.adminEmail = ""; saveLocal(); renderAll();
+});
+
+$("btnSoundToggle")?.addEventListener("click", (e) => {
+  soundEnabled = !soundEnabled;
+  e.target.textContent = `🔊 ድምጽ: ${soundEnabled ? "ON" : "OFF"}`;
+});
+
+$("btnExportCsv")?.addEventListener("click", () => {
+  const csv = ["ticket,name,method,status", ...state.claims.map((c) => `${c.ticket},${c.name},${c.method},${c.status}`)].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = "ds-draw-claims.csv"; a.click();
 });
 
 $("btnStartLiveDraw")?.addEventListener("click", async () => {
@@ -496,136 +602,6 @@ $("btnStartLiveDraw")?.addEventListener("click", async () => {
   isDrawing = false;
 });
 
-$("btnCloseWinnerModal")?.addEventListener("click", () => { if ($("winnerModal")) $("winnerModal").hidden = true; });
-
-window.addEventListener("error", (ev) => {
-  console.error("App error:", ev.error || ev.message);
-  toast(`⚠️ ${ev.message || "Script error"}`);
-});
-
-document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
-  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
-  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === t.dataset.pane));
-}));
-
-$("themeSelect")?.addEventListener("change", (e) => applyTheme(e.target.value));
-
-document.querySelectorAll("[data-copy-secret]").forEach((btn) => {
-  btn.addEventListener("click", async () => {
-    const raw = state.settings[btn.dataset.copySecret] || "";
-    if (!raw) return;
-    await navigator.clipboard?.writeText(raw).catch(() => {});
-    toast(`${btn.dataset.copySecret.toUpperCase()} ሙሉ ቁጥር ተቀድቷል`);
-  });
-});
-
-$("btnQuickClaim")?.addEventListener("click", async () => {
-  const pool = getActivePool();
-  if (!state.selectedTickets.length) return toast("ቢያንስ አንድ ቲኬት ይምረጡ");
-  const name = $("pName").value.trim();
-  const phone = $("pPhone").value.trim();
-  if (!name || !phone) return toast("ስም እና ስልክ ያስገቡ");
-  const method = $("pMethod").value;
-  const ref = $("pRef").value.trim();
-  const tickets = [...state.selectedTickets];
-
-  for (const ticket of tickets) {
-    const id = `${pool.id}_${ticket}`;
-    state.claims.push({ id, poolId: pool.id, ticket, name, phone, method, status: "pending" });
-    if (fb.claimTicketLive) await fb.claimTicketLive({ ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
-  }
-
-  state.selectedTickets = [];
-  $("pName").value = ""; $("pPhone").value = ""; $("pRef").value = "";
-  saveLocal();
-  lastClaimReceipt = `✅ ${tickets.join(", ")} ተመዝግበዋል — አድሚኑ ክፍያ ሲያረጋግጥ ይጸድቃል።`;
-  setClaimButtonHidden(true, lastClaimReceipt);
-  state.countdownEnd = Date.now() + 5 * 60 * 1000;
-  renderAll();
-});
-
-$("btnClearSelection")?.addEventListener("click", () => {
-  state.selectedTickets = []; lastClaimReceipt = ""; setClaimButtonHidden(false); renderAll();
-});
-
-$("btnSearchMyTickets")?.addEventListener("click", () => {
-  const q = $("myPhoneSearch").value.trim();
-  const hits = state.claims.filter((c) => q && (c.phone || "").includes(q));
-  $("myTicketsResult").innerHTML = hits.length
-    ? hits.map((h) => `<div class="muted">${h.ticket} · ${privacyName(h.name)} · ${h.status}</div>`).join("")
-    : `<div class="muted">ምንም አልተገኘም</div>`;
-});
-
-$("btnSaveSettings")?.addEventListener("click", async () => {
-  state.settings = {
-    telebirr: $("cfgTelebirr").value.trim(), ebirr: $("cfgEbirr").value.trim(), cbe: $("cfgCbe").value.trim(),
-    tg: $("cfgTg").value.trim(), tt: $("cfgTt").value.trim(), yt: $("cfgYt").value.trim()
-  };
-  saveLocal();
-  if (state.isAdmin && fb.saveSettingsLive) await fb.saveSettingsLive(state.settings).catch(() => {});
-  renderAll();
-  toast("ተቀምጧል");
-});
-
-$("btnSendScarcityAlert")?.addEventListener("click", async () => {
-  const pool = getActivePool();
-  const msg = $("alertAmInput").value.trim() || `${getRemainingTickets(pool).length} ቲኬቶች ብቻ ቀርተዋል!`;
-  state.alerts.push({ id: Date.now(), am: msg, post: buildVerticalTelegramPost(pool, msg) });
-  saveLocal();
-  if (state.isAdmin && fb.saveAlertsMeta) await fb.saveAlertsMeta(state.alerts).catch(() => {});
-  if (soundEnabled && "speechSynthesis" in window) {
-    const u = new SpeechSynthesisUtterance(msg); u.lang = "am-ET"; speechSynthesis.speak(u);
-  }
-  renderAll(); toast("Alert & Telegram post ተዘጋጅቷል");
-});
-
-$("btnCopyTelegramPost")?.addEventListener("click", async () => {
-  const post = buildVerticalTelegramPost(getActivePool(), $("alertAmInput").value.trim());
-  await navigator.clipboard?.writeText(post).catch(() => {});
-  toast("Telegram vertical post ተቀድቷል");
-});
-
-$("btnOpenAdminLogin")?.addEventListener("click", () => { if ($("adminModal")) $("adminModal").hidden = false; });
-$("btnCloseModal")?.addEventListener("click", () => { if ($("adminModal")) $("adminModal").hidden = true; });
-$("btnNotif")?.addEventListener("click", () => {
-  if ($("alertList")) $("alertList").innerHTML = state.alerts.slice().reverse().map((a) => `<div class="card"><strong>${a.am}</strong><div class="tg-preview">${a.post || ""}</div></div>`).join("");
-  if ($("alertModal")) $("alertModal").hidden = false;
-});
-$("btnCloseAlertModal")?.addEventListener("click", () => { if ($("alertModal")) $("alertModal").hidden = true; });
-
-$("adminLoginForm")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  $("adminLoginError").textContent = "";
-  try {
-    const email = $("adminEmailInput").value.trim();
-    await fb.loginAdmin(email, $("adminPasswordInput").value);
-    state.isAdmin = true; state.adminEmail = email; saveLocal();
-    $("adminModal").hidden = true; renderAll(); toast("Admin ገብቷል");
-  } catch (err) { $("adminLoginError").textContent = err?.message || "መግባት አልተቻለም"; }
-});
-
-$("btnResetPassword")?.addEventListener("click", async () => {
-  try { await fb.resetAdminPassword($("adminEmailInput").value.trim() || "derudreams@gmail.com"); toast("Reset email ተልኳል"); }
-  catch (err) { toast(err?.message || "Reset መላክ አልተቻለም"); }
-});
-
-$("btnAdminLogout")?.addEventListener("click", async () => {
-  await fb.logoutAdmin().catch(() => {});
-  state.isAdmin = false; state.adminEmail = ""; saveLocal(); renderAll();
-});
-
-$("btnSoundToggle")?.addEventListener("click", (e) => {
-  soundEnabled = !soundEnabled;
-  e.target.textContent = `🔊 ድምጽ: ${soundEnabled ? "ON" : "OFF"}`;
-});
-
-$("btnExportCsv")?.addEventListener("click", () => {
-  const csv = ["ticket,name,method,status", ...state.claims.map((c) => `${c.ticket},${c.name},${c.method},${c.status}`)].join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  a.download = "ds-draw-claims.csv"; a.click();
-});
-
 setInterval(() => {
   const rem = Math.max(0, Math.floor((state.countdownEnd - Date.now()) / 1000));
   if ($("countdownBadge")) {
@@ -634,15 +610,10 @@ setInterval(() => {
   if (rem === 0 && state.countdownEnd !== countdownAlertedFor) {
     countdownAlertedFor = state.countdownEnd;
     toast("⏰ የ5 ደቂቃ ጊዜ አልቋል! Live Draw ወይም አዲስ ዙር ይጀምሩ።");
-    if (soundEnabled && "speechSynthesis" in window) {
-      const u = new SpeechSynthesisUtterance("የ5 ደቂቃ ጊዜ አልቋል።");
-      u.lang = "am-ET";
-      speechSynthesis.speak(u);
-    }
   }
 }, 1000);
 
-applyTheme(localStorage.getItem(THEME_KEY) || "light");
+applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || "light"; } catch { return "light"; } })());
 renderAll();
 setModePill("local");
 
