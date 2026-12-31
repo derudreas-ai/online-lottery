@@ -908,10 +908,7 @@ $("adminLoginForm")?.addEventListener("submit", async (e) => {
     state.isAdmin = true;
     state.adminEmail = email;
     saveLocal();
-    if (fb.loadPrivateTicketPhones) {
-      const records = await fb.loadPrivateTicketPhones().catch(() => []);
-      setAdminTicketPhones(records);
-    }
+    await hydrateAdminPhones();
     if ($("adminModal")) $("adminModal").hidden = true;
     renderAll();
     toast("Admin ገብቷል");
@@ -929,6 +926,67 @@ $("btnAdminLogout")?.addEventListener("click", async () => {
   renderAll();
   toast("ወጥተዋል");
 });
+
+async function hydrateAdminPhones() {
+  if (!state.isAdmin || !fb.loadPrivateTicketPhones) return;
+  const ids = state.claims.map((c) => c.id).filter(Boolean);
+  const rows = await fb.loadPrivateTicketPhones(ids).catch(() => []);
+  setAdminTicketPhones(rows);
+}
+
+if (fb.watchAuth) {
+  fb.watchAuth(async (user) => {
+    const isAdminUser = Boolean(user && user.emailVerified);
+    state.isAdmin = isAdminUser;
+    state.adminEmail = isAdminUser ? (user.email || "") : "";
+    if (!isAdminUser) {
+      adminPhonesByClaimId.clear();
+    }
+    saveLocal();
+    if (isAdminUser) {
+      await hydrateAdminPhones();
+    }
+    renderAll();
+  });
+}
+
+if (fb.subscribeLive) {
+  fb.subscribeLive(
+    (live) => {
+      if (Array.isArray(live.pools) && live.pools.length) {
+        state.pools = live.pools.filter(isValidPool);
+      }
+      if (Array.isArray(live.tickets)) {
+        const prevMap = new Map(state.claims.map((c) => [c.id, c]));
+        state.claims = live.tickets.map((t) => {
+          const prev = prevMap.get(t.id) || {};
+          return {
+            id: t.id,
+            poolId: t.poolId || prev.poolId || "pool-10000",
+            ticket: normCode(t.ticket || ""),
+            name: t.maskedName || prev.name || "ተሳታፊ",
+            phone: "",
+            method: prev.method || "Telebirr",
+            status: t.status || prev.status || "pending"
+          };
+        });
+      }
+      if (live.settings && Object.keys(live.settings).length) {
+        state.settings = { ...state.settings, ...live.settings };
+      }
+      if (Array.isArray(live.alerts)) {
+        state.alerts = live.alerts;
+      }
+      if (live.winners && Object.keys(live.winners).length) {
+        state.winnersByPool = live.winners;
+      }
+      saveLocal();
+      renderAll();
+      if (state.isAdmin) hydrateAdminPhones();
+    },
+    (mode, detail) => setModePill(mode, detail)
+  );
+}
 
 applyDeepLinkSelection();
 renderAll();
