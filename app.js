@@ -36,6 +36,28 @@ const HOPPER_COLORS = [
   "#7c3aed", "#ea580c", "#16a34a", "#0284c7"
 ];
 
+// Admin-only in-memory phone map (never persisted to localStorage)
+const adminPhonesByClaimId = new Map();
+
+function extractPhone(obj = {}) {
+  return String(
+    obj.phone || obj.mobile || obj.phoneNumber || obj.buyerPhone || ""
+  ).trim();
+}
+
+export function setAdminTicketPhones(records = []) {
+  adminPhonesByClaimId.clear();
+  if (!Array.isArray(records)) return;
+  for (const r of records) {
+    const id = r.ticketId || r.id || (r.poolId && r.ticket ? `${r.poolId}_${normCode(r.ticket)}` : "");
+    const phone = extractPhone(r);
+    if (id && phone) adminPhonesByClaimId.set(id, phone);
+  }
+  renderAll();
+}
+
+window.dsSetAdminPhones = setAdminTicketPhones;
+
 function escapeHtml(value = "") {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -130,7 +152,7 @@ function loadState() {
     const claimsMap = new Map();
     [...SEED_CLAIMS, ...(raw.claims || [])].forEach((c) => {
       const code = normCode(c.ticket);
-      claimsMap.set(`${c.poolId || "pool-10000"}::${code}`, { ...c, ticket: code });
+      claimsMap.set(`${c.poolId || "pool-10000"}::${code}`, { ...c, ticket: code, phone: "" });
     });
     const cleanSavedPools = (raw.pools || []).filter(isValidPool);
     const pools = (cleanSavedPools.length ? cleanSavedPools : [POOL_10000]).map((p) =>
@@ -655,13 +677,20 @@ function renderAll() {
 
   if ($("queueBody")) {
     $("queueBody").innerHTML = poolClaims
-      .map((c) => `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(privacyName(c.name))}</td><td>${escapeHtml(c.method || "Telebirr")}</td><td>${escapeHtml(c.status)}</td></tr>`)
+      .map((c) => {
+        const rawPhone = adminPhonesByClaimId.get(c.id) || extractPhone(c);
+        const phoneCell = state.isAdmin ? `<td>${escapeHtml(rawPhone || "—")}</td>` : "";
+        return `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(privacyName(c.name))}</td><td>${escapeHtml(c.method || "Telebirr")}</td>${phoneCell}<td>${escapeHtml(c.status)}</td></tr>`;
+      })
       .join("");
   }
 
   if ($("adminVerifyBody")) {
     $("adminVerifyBody").innerHTML = poolClaims
-      .map((c) => `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(c.status)}</td><td><button type="button" class="btn btn-teal btn-sm" data-verify="${escapeHtml(c.id)}">Verify</button></td></tr>`)
+      .map((c) => {
+        const rawPhone = adminPhonesByClaimId.get(c.id) || extractPhone(c);
+        return `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(rawPhone || "—")}</td><td>${escapeHtml(c.status)}</td><td><button type="button" class="btn btn-teal btn-sm" data-verify="${escapeHtml(c.id)}">Verify</button></td></tr>`;
+      })
       .join("");
     $("adminVerifyBody").querySelectorAll("[data-verify]").forEach((b) => {
       b.addEventListener("click", async () => {
@@ -682,6 +711,9 @@ function renderAll() {
   if ($("btnOpenAdminLogin")) $("btnOpenAdminLogin").style.display = state.isAdmin ? "none" : "";
   if ($("btnAdminLogout")) $("btnAdminLogout").style.display = state.isAdmin ? "" : "none";
   if ($("adminSessionLabel")) $("adminSessionLabel").textContent = state.isAdmin ? state.adminEmail : "";
+  document.querySelectorAll("[data-admin-phone-col]").forEach((el) => {
+    el.style.display = state.isAdmin ? "" : "none";
+  });
 
   renderAdminPoolsList();
   syncCountdownBadge();
@@ -793,6 +825,7 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
   for (const ticket of tickets) {
     const id = `${pool.id}_${ticket}`;
     state.claims.push({ id, poolId: pool.id, ticket, name: privacyName(name), method, status: "pending" });
+    adminPhonesByClaimId.set(id, phone);
     if (fb.claimTicketLive) {
       await fb.claimTicketLive({ poolId: pool.id, ticket, ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
     }
@@ -820,7 +853,10 @@ $("btnClearSelection")?.addEventListener("click", () => {
 
 $("btnSearchMyTickets")?.addEventListener("click", () => {
   const q = $("myPhoneSearch").value.trim();
-  const hits = state.claims.filter((c) => q && (c.phone || "").includes(q));
+  const hits = state.claims.filter((c) => {
+    const phone = adminPhonesByClaimId.get(c.id) || c.phone || "";
+    return q && phone.includes(q);
+  });
   $("myTicketsResult").innerHTML = hits.length
     ? hits.map((h) => `<div class="muted">${escapeHtml(h.ticket)} · ${escapeHtml(privacyName(h.name))} · ${escapeHtml(h.status)}</div>`).join("")
     : `<div class="muted">ምንም አልተገኘም</div>`;
@@ -865,179 +901,34 @@ $("btnCopyTelegramPost")?.addEventListener("click", async () => {
 
 $("adminLoginForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("adminLoginError").textContent = "";
+  if ($("adminLoginError")) $("adminLoginError").textContent = "";
   try {
     const email = $("adminEmailInput").value.trim();
     await fb.loginAdmin(email, $("adminPasswordInput").value);
-    state.isAdmin = true; state.adminEmail = email; saveLocal();
-    $("adminModal").hidden = true; renderAll(); toast("Admin ገብቷል");
-  } catch (err) { $("adminLoginError").textContent = err?.message || "መግባት አልተቻለም"; }
-});
-
-$("btnResetPassword")?.addEventListener("click", async () => {
-  try { await fb.resetAdminPassword($("adminEmailInput").value.trim() || "derudreams@gmail.com"); toast("Reset email ተልኳል"); }
-  catch (err) { toast(err?.message || "Reset መላክ አልተቻለም"); }
+    state.isAdmin = true;
+    state.adminEmail = email;
+    saveLocal();
+    if (fb.loadPrivateTicketPhones) {
+      const records = await fb.loadPrivateTicketPhones().catch(() => []);
+      setAdminTicketPhones(records);
+    }
+    if ($("adminModal")) $("adminModal").hidden = true;
+    renderAll();
+    toast("Admin ገብቷል");
+  } catch (err) {
+    if ($("adminLoginError")) $("adminLoginError").textContent = err?.message || "Login failed";
+  }
 });
 
 $("btnAdminLogout")?.addEventListener("click", async () => {
-  await fb.logoutAdmin().catch(() => {});
-  state.isAdmin = false; state.adminEmail = ""; saveLocal(); renderAll();
-});
-
-$("btnSoundToggle")?.addEventListener("click", (e) => {
-  soundEnabled = !soundEnabled;
-  e.target.textContent = `🔊 ድምጽ: ${soundEnabled ? "ON" : "OFF"}`;
-});
-
-$("btnExportCsv")?.addEventListener("click", () => {
-  if (!state.isAdmin) return toast("CSV ማውጣት የአድሚኑ ብቻ ስልጣን ነው");
-  const csv = ["ticket,name,method,status", ...state.claims.map((c) => `${c.ticket},${c.name},${c.method},${c.status}`)].join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  a.download = "ds-draw-claims.csv"; a.click();
-});
-
-$("btnStartLiveDraw")?.addEventListener("click", async () => {
-  if (!state.isAdmin) return toast("Live Draw መጀመር የአድሚኑ ብቻ ስልጣን ነው");
-  if (isDrawing) return;
-  const pool = getActivePool();
-  const poolClaims = getPoolClaims(pool);
-  const verifiedClaims = poolClaims.filter((c) => c.status === "verified");
-  const sourceClaims = verifiedClaims.length ? verifiedClaims : poolClaims;
-  if (!sourceClaims.length) return toast("ለዚህ ዕጣ የተቆረጠ/የተረጋገጠ ቲኬት የለም");
-
-  const tier = Number($("drawTierSelect")?.value || 1);
-  const seconds = 10;
-  const prizeMap = { 1: pool.p1 || 10000, 2: pool.p2 || 2000, 3: pool.p3 || 1000 };
-
-  const currentWinners = state.winnersByPool?.[pool.id] || {};
-  const alreadyWon = new Set(
-    [currentWinners.tier1?.ticket, currentWinners.tier2?.ticket, currentWinners.tier3?.ticket].filter(Boolean)
-  );
-  const eligible = sourceClaims.filter((c) => !alreadyWon.has(c.ticket));
-  const candidates = eligible.length ? eligible : sourceClaims;
-
-  const chosenBase = fairPick(candidates);
-  const nonce = crypto.getRandomValues(new Uint32Array(1))[0];
-  const auditHash = await computeAuditHash({
-    poolId: pool.id,
-    tier,
-    tickets: candidates.map((c) => c.ticket).sort(),
-    winner: chosenBase.ticket,
-    nonce
-  });
-  const chosen = { ...chosenBase, auditHash, eligibleCount: candidates.length, drawnAt: Date.now() };
-
-  isDrawing = true;
-  const display = $("drumTicketDisplay");
-  const status = $("liveDrawStatus");
-  const sub = $("drumSubtitle");
-  if (status) status.textContent = "● 10s Flask Swirling";
-  display?.classList.remove("won");
-  display?.classList.add("spinning");
-
-  const start = Date.now();
-  await new Promise((resolve) => {
-    const tick = () => {
-      const elapsed = (Date.now() - start) / 1000;
-      const sample = fairPick(candidates);
-      if (display) {
-        display.textContent = sample.ticket;
-        display.style.background = `linear-gradient(135deg, ${fairPick(HOPPER_COLORS)}, #0f172a)`;
-      }
-      renderHopperBalls(pool, sample.ticket, elapsed < 9);
-      if (sub) {
-        const phase = elapsed < 6 ? "በጠርሙሱ ውስጥ እየተሽከረከረ ነው" : elapsed < 9 ? "ፍጥነት እየቀነሰ ነው" : "አሸናፊ ፖፕ አፕ እየወጣ ነው";
-        sub.textContent = `${phase} (${candidates.length} ዕጩ)... ${Math.max(0, Math.ceil(seconds - elapsed))}s`;
-      }
-      if (elapsed >= seconds) return resolve();
-      const delay = elapsed < 6 ? 90 : elapsed < 9 ? 180 : 320;
-      setTimeout(tick, delay);
-    };
-    tick();
-  });
-
-  if (display) {
-    display.style.background = "";
-    display.classList.remove("spinning");
-    display.classList.add("won");
-    display.textContent = chosen.ticket;
-  }
-  renderHopperBalls(pool, chosen.ticket, false);
-  if (sub) sub.textContent = `አሸናፊ ተረጋግጧል: ${chosen.ticket}`;
-  if (status) status.textContent = "● Winner Selected";
-
-  state.winnersByPool[pool.id] = { ...currentWinners, [`tier${tier}`]: chosen };
-  if (state.countdownEndsByPool) delete state.countdownEndsByPool[pool.id];
+  adminPhonesByClaimId.clear();
+  state.isAdmin = false;
+  state.adminEmail = "";
   saveLocal();
-  renderWinnersBoard(pool);
-  syncCountdownBadge();
-
-  if (fb.saveWinnerLive) await fb.saveWinnerLive(pool.id, tier, chosen).catch(() => {});
-  if (soundEnabled && "speechSynthesis" in window) {
-    const u = new SpeechSynthesisUtterance(`እንኳን ደስ አለዎት! ${tier}ኛ ሽልማት አሸናፊ ${chosen.ticket}`);
-    u.lang = "am-ET";
-    speechSynthesis.speak(u);
-  }
-  openWinnerModal(tier, prizeMap[tier], chosen);
-  isDrawing = false;
+  if (fb.logoutAdmin) await fb.logoutAdmin().catch(() => {});
+  renderAll();
+  toast("ወጥተዋል");
 });
 
-setInterval(syncCountdownBadge, 1000);
-
-applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || "light"; } catch { return "light"; } })());
-if (!document.querySelector(".pane.active")) {
-  const firstTab = document.querySelector(".tab")?.dataset?.pane || "pane-tickets";
-  switchTab(firstTab);
-}
 applyDeepLinkSelection();
 renderAll();
-setModePill(fb.hasValidConfig ? "connecting" : "local");
-
-if (fb.watchAuth) {
-  fb.watchAuth((user) => {
-    state.isAdmin = Boolean(user && user.emailVerified);
-    state.adminEmail = state.isAdmin ? (user.email || "") : "";
-    renderAll();
-  });
-}
-
-if (fb.hasValidConfig && fb.subscribeLive) {
-  fb.subscribeLive(
-    (remote) => {
-      if (remote.pools?.length) {
-        const cleanRemote = remote.pools.filter(isValidPool);
-        const merged = cleanRemote.map((p) =>
-          p.id === POOL_10000.id ? { ...POOL_10000, ...p, total: Math.max(15, Number(p.total) || 15) } : p
-        );
-        if (!merged.some((p) => p.id === POOL_10000.id)) merged.unshift(POOL_10000);
-        state.pools = merged;
-      }
-      if (Object.keys(remote.settings || {}).length) {
-        state.settings = { ...state.settings, ...remote.settings };
-      }
-      if (remote.winners && Object.keys(remote.winners).length) state.winnersByPool = remote.winners;
-      if (remote.alerts?.length) state.alerts = remote.alerts;
-      if (remote.tickets?.length) {
-        const remoteClaims = remote.tickets
-          .filter((t) => t.status && t.status !== "Available")
-          .map((t) => ({
-            id: t.id,
-            poolId: t.poolId || "pool-10000",
-            ticket: normCode(t.ticket || t.id.split("_").pop()),
-            name: t.maskedName || t.name || "ተሳታፊ",
-            phone: "",
-            method: "Telebirr",
-            status: (t.status || "").toLowerCase().includes("verified") ? "verified" : "pending"
-          }));
-        const map = new Map(SEED_CLAIMS.map((c) => [`${c.poolId}::${c.ticket}`, c]));
-        remoteClaims.forEach((c) => map.set(`${c.poolId}::${c.ticket}`, c));
-        state.claims = [...map.values()];
-      }
-      applyDeepLinkSelection();
-      saveLocal();
-      renderAll();
-    },
-    (mode, detail) => setModePill(mode, detail)
-  );
-}
