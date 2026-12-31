@@ -145,15 +145,45 @@ function maskSecret(val = "") {
   return `${s.slice(0, 4)}••••${s.slice(-2)}`;
 }
 
+// Keep all claimed/verified tickets locked; never downgrade verified -> pending or drop locked claims
+function mergeClaimsKeepLocked(existing = [], incoming = []) {
+  const map = new Map();
+
+  const put = (c) => {
+    if (!c) return;
+    const poolId = c.poolId || "pool-10000";
+    const ticket = normCode(c.ticket || (c.id || "").split("_").slice(1).join("_"));
+    if (!ticket) return;
+    const id = c.id || `${poolId}_${ticket}`;
+    const key = `${poolId}::${ticket}`;
+    const prev = map.get(key);
+
+    const status =
+      prev?.status === "verified" || c.status === "verified"
+        ? "verified"
+        : (c.status || prev?.status || "pending");
+
+    map.set(key, {
+      id,
+      poolId,
+      ticket,
+      name: c.name || c.maskedName || prev?.name || "ተሳታፊ",
+      phone: "",
+      method: c.method || prev?.method || "Telebirr",
+      status
+    });
+  };
+
+  existing.forEach(put);
+  incoming.forEach(put);
+  return [...map.values()];
+}
+
 function loadState() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (!raw) return cloneObj(defaultState);
-    const claimsMap = new Map();
-    [...SEED_CLAIMS, ...(raw.claims || [])].forEach((c) => {
-      const code = normCode(c.ticket);
-      claimsMap.set(`${c.poolId || "pool-10000"}::${code}`, { ...c, ticket: code, phone: "" });
-    });
+    const mergedClaims = mergeClaimsKeepLocked(SEED_CLAIMS, raw.claims || []);
     const cleanSavedPools = (raw.pools || []).filter(isValidPool);
     const pools = (cleanSavedPools.length ? cleanSavedPools : [POOL_10000]).map((p) =>
       p.id === POOL_10000.id ? { ...POOL_10000, ...p, total: Math.max(15, Number(p.total) || 15) } : p
@@ -168,7 +198,7 @@ function loadState() {
       activeCategory: CATEGORIES.includes(raw.activeCategory) ? raw.activeCategory : "ሁሉም",
       settings: { ...defaultState.settings, ...(raw.settings || {}) },
       pools,
-      claims: [...claimsMap.values()],
+      claims: mergedClaims,
       countdownEndsByPool,
       selectedTickets: []
     };
@@ -661,6 +691,7 @@ function renderAll() {
       btn.textContent = code;
       btn.disabled = Boolean(claim);
       btn.addEventListener("click", () => {
+        if (claim) return toast(`${code} ተይዟል፤ መልሶ መምረጥ አይቻልም`);
         userPickedTickets = true;
         state.selectedTickets = state.selectedTickets.includes(code)
           ? state.selectedTickets.filter((t) => t !== code)
@@ -689,19 +720,23 @@ function renderAll() {
     $("adminVerifyBody").innerHTML = poolClaims
       .map((c) => {
         const rawPhone = adminPhonesByClaimId.get(c.id) || extractPhone(c);
-        return `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(rawPhone || "—")}</td><td>${escapeHtml(c.status)}</td><td><button type="button" class="btn btn-teal btn-sm" data-verify="${escapeHtml(c.id)}">Verify</button></td></tr>`;
+        const actionBtn =
+          c.status === "verified"
+            ? `<span class="muted">Locked</span>`
+            : `<button type="button" class="btn btn-teal btn-sm" data-verify="${escapeHtml(c.id)}">Verify</button>`;
+        return `<tr><td>${escapeHtml(c.ticket)}</td><td>${escapeHtml(c.name)}</td><td>${escapeHtml(rawPhone || "—")}</td><td>${escapeHtml(c.status)}</td><td>${actionBtn}</td></tr>`;
       })
       .join("");
     $("adminVerifyBody").querySelectorAll("[data-verify]").forEach((b) => {
       b.addEventListener("click", async () => {
         if (!state.isAdmin) return toast("Admin authorization required");
         const target = state.claims.find((x) => x.id === b.dataset.verify);
-        if (!target) return;
+        if (!target || target.status === "verified") return;
         target.status = "verified";
         saveLocal();
         if (fb.verifyTicketLive) await fb.verifyTicketLive(target.id).catch(() => {});
         renderAll();
-        toast(`${target.ticket} verified`);
+        toast(`${target.ticket} verified & locked`);
       });
     });
   }
@@ -820,14 +855,24 @@ $("btnQuickClaim")?.addEventListener("click", async () => {
   if (!name || !phone) return toast("ስም እና ስልክ ያስገቡ");
   const method = $("pMethod").value;
   const ref = $("pRef").value.trim();
-  const tickets = [...state.selectedTickets];
+
+  const existingCodes = new Set(getPoolClaims(pool).map((c) => normCode(c.ticket)));
+  const tickets = state.selectedTickets.filter((t) => !existingCodes.has(normCode(t)));
+  if (!tickets.length) {
+    state.selectedTickets = [];
+    renderAll();
+    return toast("የተመረጡት ቲኬቶች ቀድሞ ተይዘዋል");
+  }
 
   for (const ticket of tickets) {
-    const id = `${pool.id}_${ticket}`;
-    state.claims.push({ id, poolId: pool.id, ticket, name: privacyName(name), method, status: "pending" });
+    const code = normCode(ticket);
+    const id = `${pool.id}_${code}`;
+    state.claims = mergeClaimsKeepLocked(state.claims, [
+      { id, poolId: pool.id, ticket: code, name: privacyName(name), method, status: "pending" }
+    ]);
     adminPhonesByClaimId.set(id, phone);
     if (fb.claimTicketLive) {
-      await fb.claimTicketLive({ poolId: pool.id, ticket, ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
+      await fb.claimTicketLive({ poolId: pool.id, ticket: code, ticketId: id, name, phone, paymentMethod: method, paymentRef: ref }).catch(() => {});
     }
   }
 
@@ -957,19 +1002,15 @@ if (fb.subscribeLive) {
         state.pools = live.pools.filter(isValidPool);
       }
       if (Array.isArray(live.tickets)) {
-        const prevMap = new Map(state.claims.map((c) => [c.id, c]));
-        state.claims = live.tickets.map((t) => {
-          const prev = prevMap.get(t.id) || {};
-          return {
-            id: t.id,
-            poolId: t.poolId || prev.poolId || "pool-10000",
-            ticket: normCode(t.ticket || ""),
-            name: t.maskedName || prev.name || "ተሳታፊ",
-            phone: "",
-            method: prev.method || "Telebirr",
-            status: t.status || prev.status || "pending"
-          };
-        });
+        const mappedLive = live.tickets.map((t) => ({
+          id: t.id,
+          poolId: t.poolId || "pool-10000",
+          ticket: normCode(t.ticket || ""),
+          name: t.maskedName || "ተሳታፊ",
+          method: "Telebirr",
+          status: t.status || "pending"
+        }));
+        state.claims = mergeClaimsKeepLocked(state.claims, mappedLive);
       }
       if (live.settings && Object.keys(live.settings).length) {
         state.settings = { ...state.settings, ...live.settings };
