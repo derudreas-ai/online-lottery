@@ -10,6 +10,7 @@ import {
   getFirestore,
   collection,
   doc,
+  getDocs,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -171,6 +172,40 @@ export async function claimTicketLive({ poolId = "pool-10000", ticket, ticketId,
       createdAt: serverTimestamp()
     });
   }
+}
+
+export async function loadPrivateTicketPhones(ticketIds = []) {
+  if (!db || !auth?.currentUser?.emailVerified) return [];
+  const rows = [];
+
+  if (Array.isArray(ticketIds) && ticketIds.length) {
+    for (const id of ticketIds) {
+      const snap = await getDocs(collection(db, "tickets", id, "private")).catch(() => null);
+      if (!snap) continue;
+      snap.forEach((d) => {
+        const data = d.data() || {};
+        if (data.phone || data.mobile || data.phoneNumber) {
+          rows.push({ ticketId: id, ...data });
+        }
+      });
+    }
+    return rows;
+  }
+
+  const ticketsSnap = await getDocs(collection(db, "tickets")).catch(() => null);
+  if (!ticketsSnap) return [];
+  for (const tDoc of ticketsSnap.docs) {
+    const id = tDoc.id;
+    const privSnap = await getDocs(collection(db, "tickets", id, "private")).catch(() => null);
+    if (!privSnap) continue;
+    privSnap.forEach((d) => {
+      const data = d.data() || {};
+      if (data.phone || data.mobile || data.phoneNumber) {
+        rows.push({ ticketId: id, ...data });
+      }
+    });
+  }
+  return rows;
 }
 
 export async function verifyTicketLive(ticketId) {
